@@ -178,13 +178,9 @@ def decidir(
     lista: Optional[dict],
     clave: str,
     admins: frozenset = frozenset(),
-    lista_esperada: bool = False,
     hoy: Optional[date] = None,
 ) -> Decision:
-    """`lista_esperada` distingue los dos motivos por los que `lista` puede ser None, que
-    antes se trataban igual: (a) no hay allowlist configurada —sin PAT ni hmac_key— y no hay
-    nada que verificar; (b) SÍ estaba configurada y no se pudo obtener ninguna, ni fresca ni
-    en caché. Solo (b) cierra la puerta, y solo en `aplicar`."""
+    """Sin lista (no configurada o no obtenible) la puerta cierra en `aplicar` y pasa en `observar`."""
     if modo == "apagado":
         return Decision(accion="pasar")
 
@@ -210,7 +206,7 @@ def decidir(
         # No se dispara por un apagón de GitHub: `ListaCache` sirve `_ultima_buena`
         # indefinidamente (:124-128). Se dispara en arranque en frío + fetch fallido, o sea
         # cuando no se puede verificar a NADIE. El caso permanente es el PAT expirado.
-        if modo == "aplicar" and lista_esperada:
+        if modo == "aplicar":
             return Decision(accion="sin_verificar")
         return Decision(accion="pasar")
 
@@ -459,7 +455,7 @@ def _puerta() -> bool:
     avisador = _avisador_singleton(token, chat_id)
 
     lista_esperada = bool(pat and clave)
-    cierra_sin_lista = modo == "aplicar" and lista_esperada
+    cierra_sin_lista = modo == "aplicar"
     ahora = datetime.now(timezone.utc)
     if origen == "ninguna":
         avisador.lista_ilegible(cierra_sin_lista, lista_esperada)
@@ -469,8 +465,7 @@ def _puerta() -> bool:
     elif lista is not None and lista_vieja(lista, ahora):
         avisador.lista_vieja()
 
-    decision = decidir(modo, usuario, lista, clave, admins=admins,
-                       lista_esperada=lista_esperada, hoy=ahora.date())
+    decision = decidir(modo, usuario, lista, clave, admins=admins, hoy=ahora.date())
 
     if _debe_avisar_rechazo(modo, decision):
         avisador.rechazo_observar(decision.correo_rechazado)
