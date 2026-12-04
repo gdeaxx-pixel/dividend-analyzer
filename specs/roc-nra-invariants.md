@@ -147,6 +147,8 @@ Base y momento no bastan para detectar este error: en el bug del caso origen las
 
 > **Ampliado (PR B, objeto fiscal bruto/retención/neto).** `build_tax_summary` cubre retenido/retención-justa/devolución (el eje de la *reclasificación* ROC). Faltaba un objeto para un eje distinto: cada broker declara `dividendos cobrados` en una BASE distinta (Schwab: bruto, retención en fila `NRA Tax Adj` aparte; IB: neto, la retención va plegada dentro de la propia fila `Dividend - Foreign Tax Withholding`) — asumir ciegamente `bruto = neto + retenido` (correcto solo para IB) duplicaba la retención en Schwab (bug real: MSTY reportaba $600.60 de bruto en vez de $462). `logic.build_dividend_tax_totals(history_df)` es el objeto único para ese eje: detecta la convención POR FILA (`_dividend_tax_netted`, no asume el broker) y devuelve `{gross, withheld, net, gross_source, net_source, netted, gross_by_year, net_by_year, withheld_by_year}`, cada cifra con su procedencia declarada (`'leido'` del CSV vs `'derivado'` aritméticamente desde la otra + la retención — nunca reconstruye el bruto sumando hacia atrás si el CSV ya lo entrega). `analyze_portfolio` lo cachea por ticker (`dividends_gross_total`, `dividends_net_total`, `dividend_base_convention`, `dividends_gross_by_year`/`dividends_net_by_year`); `build_hoja_excel`, `build_tax_summary` y `ui.adapters.cashflow_data` lo leen por identidad — ninguno debe volver a calcular `net + withheld` por su cuenta. Gate de reconciliación: `test_build_dividend_tax_totals_schwab_style_no_duplica_retencion` / `..._ib_style_neteada_en_la_fila` en `test_logic.py` (contra `fixtures/schwab_synth_2` y `real_examples/interactive_brokers_data/1`, ground truth verificado), más `ui.adapters.verificar_identidades(datos, stats)` — que además de las identidades definitorias de `cashflow_data`, reconcilia BRUTO/NETO contra una relectura independiente del CSV (`logic._csv_dividends_in_window`), no contra la fórmula que los generó.
 
+> **Nota (2026-12-04).** `build_hoja_excel` ya no existe: se retiró con el resto del código sin consumidor en la app. Donde los dos párrafos de esta sección lo nombran como lector del objeto fiscal, hoy los lectores son las vistas y `ui/adapters.py`; `test_tax_summary_is_single_source_across_views` sigue verificando la identidad entre `analyze_portfolio` y `build_tax_summaries` y contra `estimate_roc_refund_by_year`.
+
 > **Actualizado (2026-08-23, familia `_dividend_*` al predicado único).** El ledger que alimenta
 > `build_dividend_tax_totals` (`_csv_dividends_in_window` / `_csv_dividends_by_year` /
 > `_dividend_events`) excluye AHORA las filas de impuesto en AMBAS convenciones vía el predicado
@@ -273,6 +275,28 @@ Un número que usa el ROC% para medir daño al NAV está mal. Un número que ign
 **Scenario:** ROC% alto no implica NAV destructivo
 - **WHEN** un fondo reporta un ROC% de 80% en su distribución más reciente
 - **THEN** la app NO usa ese 80% para calificar la salud del NAV; `classify_roc_health` evalúa exclusivamente la tendencia histórica del NAV para determinar si la distribución es destructiva
+
+> **Nota (2026-12-04, lo que hace el código — decisión D5).** El escenario de arriba dice
+> «exclusivamente» y el código nunca lo cumplió así: desde julio `classify_roc_health` usa
+> además el ROC% como **segunda señal**. Se actualiza el contrato para que diga lo que hay:
+>
+> - **La tendencia del NAV manda y es condición necesaria.** Sin NAV cayendo
+>   (`price_cagr < −ROC_HEALTH_NAV_FLAT_PCT`, 2 %/año) ningún ROC%, por alto que sea, da
+>   «destructive»: con el NAV subiendo (o plano y retorno total positivo) el veredicto es
+>   «accounting» y el ROC se rotula como clasificación fiscal; plano sin esa señal, «mixed».
+>   Ese es el caso que protege el escenario.
+> - **Con el NAV cayendo, el ROC% separa «destructive» de «mixed».** ROC alto → «destructive»
+>   (salvo que el subyacente caiga a la par, margen `ROC_HEALTH_REL_TOL_PCT`: «mixed»); ROC
+>   bajo → «mixed», o «destructive» si además el retorno total es ≤ 0. Mismo precio cayendo:
+>   ROC 10 % → «mixed» (con retorno total positivo o sin dato), ROC 80 % → «destructive».
+> - **«Alto» es ≥ 50 %** (`ROC_HEALTH_HIGH_PCT`), con margen para que el veredicto no
+>   parpadee de un mes a otro: viniendo de «destructive» se sale por debajo de 45 %
+>   (`ROC_HEALTH_HIGH_EXIT_PCT`); viniendo de «accounting» o «mixed» se entra por encima de
+>   55 % (`ROC_HEALTH_HIGH_ENTER_PCT`).
+>
+> Lo que sigue prohibido es el cruce de carriles en las **cifras**: el ROC% de este veredicto
+> no entra en ningún cálculo fiscal, y la devolución (`estimate_roc_refund*`) no mira la
+> tendencia del NAV. Gates: los tests de `classify_roc_health` en `test_logic.py`.
 
 **Scenario:** Cálculo fiscal que ignora el ROC
 - **WHEN** se calcula la retención NRA neta de una posición con distribuciones clasificadas parcialmente como ROC

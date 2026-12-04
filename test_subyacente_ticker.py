@@ -52,14 +52,6 @@ def test_m1_no_pide_a_yahoo_un_subyacente_que_no_es_ticker(monkeypatch):
     assert res['TSLY']['underlying_hold_value'] is not None
 
 
-def test_la_exposicion_al_subyacente_calla_si_no_es_un_ticker():
-    """Con la regla vieja, YMAX decía «YMAX sigue a MULTI» y «vende opciones sobre MULTI»."""
-    for fondo in ('YMAX', 'YMAG', 'ULTY', 'LFGY'):
-        assert logic.build_underlying_exposure({fondo: {}}, fondo)['lines'] == []
-    lineas = logic.build_underlying_exposure({'TSLY': {}}, 'TSLY')['lines']
-    assert lineas[0].startswith('TSLY sigue a TSLA')
-
-
 def test_m1_y_riesgo_coinciden_en_que_fondos_tienen_un_ticker_de_subyacente():
     """Las dos reglas son independientes (una vive en `logic`, la otra en `estres_2022`)
     y tienen que dar el mismo conjunto sobre las fichas reales."""

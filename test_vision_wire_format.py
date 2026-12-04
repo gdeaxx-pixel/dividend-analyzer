@@ -113,9 +113,3 @@ def test_un_fallo_de_red_se_marca_como_fallo_del_lector(monkeypatch):
     assert logic.extract_positions_from_images(
         [(PNG, "image/png")], ["MSTY"], "clave-falsa-de-test") == {"error": "lector"}
 
-
-def test_el_wrapper_de_costo_base_no_se_atraganta_con_la_marca(monkeypatch):
-    """`extract_cost_basis_from_images` recorre el dict: la marca no puede romperlo."""
-    monkeypatch.setattr(logic, "extract_positions_from_images",
-                        lambda *a, **k: {"error": "lector"})
-    assert logic.extract_cost_basis_from_images([(PNG, "image/png")], ["MSTY"], "k") == {}
