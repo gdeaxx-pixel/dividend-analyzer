@@ -1337,8 +1337,8 @@
     { segs:[{cls:"s-anchor", lo:0, hi:VALOR_HOY}].concat(segsEfectivo()),
       amt:resultadoAmt, cap:resultadoCap, lab:"Resultado real", sub:HAY_OTROS ? ((OTROS >= 0 ? "+ $" : "− $") + miles(Math.abs(OTROS)) + " " + OTROS_LABEL) : "vs. tu bolsillo", run:null,
       th:"Resultado real", tv:resultadoAmt,
-      td:"Lo que tienes hoy ($" + miles(CAPITAL_ACTUAL) + ") frente a " + PUESTO + " ($" + miles(POCKET) + "): el efectivo que apartaste vuelve a sumar aquí. La diferencia es lo que el mercado " +
-        (RESULTADO >= 0 ? "sumó" : "se llevó") + "." +
+      td:"Lo que tienes hoy ($" + miles(CAPITAL_ACTUAL) + ") frente a " + PUESTO + " ($" + miles(POCKET) + "): el efectivo que apartaste vuelve a sumar aquí. La diferencia es tu resultado: lo que " +
+        (RESULTADO >= 0 ? "ganaste" : "perdiste") + "." +
         (HAY_OTROS ? " Aparte, " + (OTROS >= 0 ? "entraron" : "salieron") + " $" + miles(Math.abs(OTROS)) +
           " por «" + OTROS_LABEL + "»: efectivo que no viene del dividendo — por eso va en su propia franja, rayada." : "") }
   ];

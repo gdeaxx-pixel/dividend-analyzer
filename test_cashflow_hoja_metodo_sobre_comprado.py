@@ -250,6 +250,18 @@ def test_el_recorrido_sin_ventas_queda_como_estaba(monkeypatch):
     assert "Lo que pusiste de tu propio dinero" in primero["paso"]
 
 
+def test_el_ultimo_paso_dice_ganaste_o_perdiste_segun_el_signo(monkeypatch):
+    gana = _cashflow(monkeypatch, CON_VENTA, "SCHD", FINAL)
+    assert gana["grande"] == "+$500.00"
+    assert "La diferencia es tu resultado: lo que ganaste." in gana["paso"]
+    monkeypatch.setitem(MERCADOS, "SCHD", _mercado([100.0] * 30 + [60.0] * 240))
+    pierde = _cashflow(monkeypatch, CON_VENTA, "SCHD", FINAL)
+    assert pierde["grande"] == "−$400.00"
+    assert "La diferencia es tu resultado: lo que perdiste." in pierde["paso"]
+    for v in (gana, pierde):
+        assert "mercado" not in v["paso"]
+
+
 _HOJA = """() => {
   const t = id => document.getElementById(id);
   return {conclusion: t('heCompareNaive').textContent,
