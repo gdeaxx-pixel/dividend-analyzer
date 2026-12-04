@@ -88,8 +88,8 @@ def _parse_pct(v):
 def _parse_money(v):
     texto = str(v)
     # Una sola coma, sin punto y con 1, 2 o más de 3 cifras detrás es la coma decimal; el
-    # separador de miles lleva siempre grupos de tres.
-    if re.fullmatch(r"[^\d]*\d+,(?:\d{1,2}|\d{4,})[^\d]*", texto):
+    # separador de miles lleva siempre grupos de tres y nunca sigue a un cero solo.
+    if re.fullmatch(r"[^\d]*(?:\d+,(?:\d{1,2}|\d{4,})|0,\d+)[^\d]*", texto):
         texto = texto.replace(",", ".")
     m = re.search(r"(\d+(?:\.\d+)?)", texto.replace(",", ""))
     return float(m.group(1)) if m else None

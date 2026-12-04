@@ -26,7 +26,7 @@ def test_el_porcentaje_con_coma_decimal_se_lee_entero(texto, esperado):
 
 
 @pytest.mark.parametrize("texto, esperado", [
-    ("0,25", 0.25), ("$0,5", 0.5), ("1,2345", 1.2345), ("$1,234.50", 1234.5),
+    ("0,25", 0.25), ("$0,5", 0.5), ("0,125", 0.125), ("10,125", 10125.0), ("1,2345", 1.2345), ("$1,234.50", 1234.5),
     ("1,234", 1234.0), ("0.25", 0.25), ("$12", 12.0), ("n/a", None),
 ])
 def test_el_importe_distingue_coma_decimal_de_separador_de_miles(texto, esperado):
