@@ -27,22 +27,46 @@ def roto_es_poco_fiable(monkeypatch):
                         lambda res, t: {"level": "unreliable" if t == "ROTO" else "ok"})
 
 
-def test_vigilar_no_revisa_un_fondo_que_no_se_puede_medir(roto_es_poco_fiable):
-    d = vigilar_data({"PIERDE": PIERDE, "ROTO": ROTO}, SALUD)
-    assert [f["ticker"] for f in d["fondos"]] == ["PIERDE"]
-    assert d["sanos"] is None, "ROTO tampoco pasa por sano"
+def test_vigilar_calla_las_alertas_que_salen_de_un_resultado_que_no_se_puede_medir(roto_es_poco_fiable):
+    """ROTO «pierde» 5.040 al revés: su resultado no vale. Con el precio en señales mezcladas
+    conserva esa alerta, que no sale del resultado, y pierde las que sí."""
+    roto = dict(ROTO, net_profit=-5040, realized_yield=30.0, roc_accumulated=20.0)
+    d = vigilar_data({"PIERDE": PIERDE, "ROTO": roto}, SALUD)
+    por = {f["ticker"]: f for f in d["fondos"]}
+    assert [f["clave"] for f in por["ROTO"]["flags"]] == ["precio", "roc"]
+    assert {"cubre", "precio"} <= {f["clave"] for f in por["PIERDE"]["flags"]}
+    assert por["ROTO"]["retorno"] == "sin medir" and por["ROTO"]["retorno_pct"] is None
+    assert por["ROTO"]["tono"] == "" and por["ROTO"]["sin_resultado"] is True
+    assert por["PIERDE"]["sin_resultado"] is False and por["PIERDE"]["retorno"] != "sin medir"
+    assert [f["ticker"] for f in d["fondos"]] == ["PIERDE", "ROTO"], "sin cifra no encabeza la lista"
+    assert d["sin_contar"] == [] and d["sin_medir"] is None
+
+
+def test_vigilar_conserva_la_alerta_de_precio_de_un_fondo_sin_medir(roto_es_poco_fiable):
+    salud = {"ROTO": {"verdict": "destructive", "nav_cagr": -30.0}}
+    d = vigilar_data({"ROTO": ROTO}, salud)
+    (fondo,) = d["fondos"]
+    assert [(f["clave"], f["gravedad"]) for f in fondo["flags"]] == [("precio", "alto")]
+    assert [r["clave"] for r in d["rutas"]] == ["real"], "la ruta a Comparación no se pierde"
+
+
+def test_un_fondo_sin_medir_y_sin_alerta_de_precio_no_pasa_por_sano(roto_es_poco_fiable):
+    d = vigilar_data({"PIERDE": PIERDE, "ROTO": ROTO},
+                     {"PIERDE": SALUD["PIERDE"], "ROTO": {"verdict": "accounting", "nav_cagr": 2.0}})
+    assert [f["ticker"] for f in d["fondos"]] == ["PIERDE"] and d["sanos"] is None
     assert d["sin_contar"] == ["ROTO"]
-    assert d["sin_medir"] == "ROTO: sin revisar aquí, su historial no deja medir su resultado."
+    assert d["sin_medir"] == "ROTO: sin alertas de precio; su historial no deja medir su resultado."
     assert d["eyebrow"].startswith("Portafolio Dividendos · 2 fondos")
 
 
 def test_vigilar_con_todos_medibles_no_dice_nada_de_mas():
     d = vigilar_data({"PIERDE": PIERDE}, {"PIERDE": SALUD["PIERDE"]})
     assert d["sin_contar"] == [] and d["sin_medir"] is None
+    assert d["fondos"][0]["sin_resultado"] is False
 
 
 def test_vigilar_solo_con_fondos_sin_medir_lo_dice_en_vez_de_callar(roto_es_poco_fiable):
-    d = vigilar_data({"ROTO": ROTO}, {"ROTO": SALUD["ROTO"]})
+    d = vigilar_data({"ROTO": ROTO}, {"ROTO": {"verdict": "accounting", "nav_cagr": 2.0}})
     assert d is not None and d["fondos"] == [] and d["sin_contar"] == ["ROTO"]
 
 

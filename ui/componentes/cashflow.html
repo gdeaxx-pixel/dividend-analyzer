@@ -371,9 +371,9 @@
   .col-cap { position: absolute; top: 100%; left: -2px; right: -2px; padding-top: 12px; text-align: center; }
   .cap-amt { font-family: var(--font-mono); font-size: 13.5px; font-weight: 700; }
   .cap-amt.up { color: var(--drip); } .cap-amt.dn { color: var(--loss); } .cap-amt.base { color: var(--ink); } .cap-amt.cashc { color: var(--cash); }
-  /* 2.5em = dos líneas a line-height 1.25. Con 8 columnas angostas unos labels
+  /* 2.5em = dos líneas a line-height 1.25. Con 7 columnas angostas unos labels
      envuelven y otros no; reservar siempre dos líneas alinea el subtítulo y el
-     acumulado de las 8 columnas en la misma horizontal. */
+     acumulado de las 7 columnas en la misma horizontal. */
   .cap-lab { font-family: var(--font-sans); font-size: 11px; color: var(--ink-mut); line-height: 1.25; margin-top: 3px; min-height: 2.5em; }
   /* mismo margin-top que .cap-run: son la misma línea de la fila (subtítulo o
      acumulado, nunca ambos) y deben caer en la misma horizontal. */
@@ -406,7 +406,7 @@
   .sq.q-sl::after { opacity: .5; }
   .sq.q-transito { background: var(--accent-tint); border: 1px solid var(--accent); }
 
-  /* reserva de 3 filas (medido con Chrome headless sobre los 8 pasos reales:
+  /* reserva de 3 filas (medido con Chrome headless sobre los pasos reales:
      1-2 filas = 130px, 3 filas = 155px) — el # de categorías crece de 1 a 3
      según el paso, nunca mueve lo de abajo. */
   .legend { display: flex; flex-direction: column; gap: 14px; min-height: 155px; }
