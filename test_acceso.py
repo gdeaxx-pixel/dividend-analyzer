@@ -209,7 +209,7 @@ def test_sin_lista_no_entra_nadie_en_aplicar():
     allowlist ilegible no se puede verificar a NADIE, y eso no puede significar que entre
     cualquiera. El caso permanente es el PAT `calculadora-lee-allowlist` al expirar."""
     usuario = {"is_logged_in": True, "email_verified": True, "email": "cliente@ejemplo.com"}
-    decision = acceso.decidir("aplicar", usuario, None, CLAVE, lista_esperada=True)
+    decision = acceso.decidir("aplicar", usuario, None, CLAVE)
     assert decision.accion == "sin_verificar"
 
 
@@ -217,8 +217,7 @@ def test_sin_lista_observar_sigue_sin_bloquear():
     """`observar` significa medir sin bloquear: el fail-closed NO le aplica. Si este test se
     pone rojo, el cambio se pasó de modo y rompió el sentido de `observar`."""
     usuario = {"is_logged_in": True, "email_verified": True, "email": "cliente@ejemplo.com"}
-    assert acceso.decidir("observar", usuario, None, CLAVE,
-                          lista_esperada=True).accion == "pasar"
+    assert acceso.decidir("observar", usuario, None, CLAVE).accion == "pasar"
 
 
 def test_sin_lista_el_admin_sigue_entrando():
@@ -226,7 +225,7 @@ def test_sin_lista_el_admin_sigue_entrando():
     dejar fuera a Daniel — que es quien tendría que ir a arreglar el PAT."""
     usuario = {"is_logged_in": True, "email_verified": True, "email": "jefe@ejemplo.com"}
     decision = acceso.decidir("aplicar", usuario, None, CLAVE,
-                              admins=frozenset({"jefe@ejemplo.com"}), lista_esperada=True)
+                              admins=frozenset({"jefe@ejemplo.com"}))
     assert decision.accion == "pasar"
 
 
@@ -559,10 +558,26 @@ def _script_puerta_sin_hmac_key():
     st.session_state["resultado"] = acceso.puerta()
 
 
-def test_sin_hmac_key_no_bloquea():
+@pytest.mark.parametrize("secretos_acceso", [
+    {"modo": "aplicar", "allowlist_pat": "pat-fake"},
+    {"modo": "aplicar", "allowlist_pat": "pat-fake", "hmac_key": ""},
+    {"modo": "aplicar", "hmac_key": CLAVE_SECRETS},
+    {"modo": "aplicar", "hmac_key": CLAVE_SECRETS, "allowlist_pat": ""},
+    {"modo": "aplicar"},
+])
+def test_aplicar_sin_pat_o_sin_hmac_key_no_deja_entrar(secretos_acceso):
     at = AppTest.from_function(_script_puerta_sin_hmac_key)
     at.secrets["auth"] = {}
-    at.secrets["acceso"] = {"modo": "aplicar", "allowlist_pat": "pat-fake"}  # sin hmac_key
+    at.secrets["acceso"] = secretos_acceso
+    at.run()
+    assert at.session_state["resultado"] is False
+    assert "No pudimos verificar tu acceso" in at.error[0].value
+
+
+def test_observar_sin_hmac_key_sigue_pasando():
+    at = AppTest.from_function(_script_puerta_sin_hmac_key)
+    at.secrets["auth"] = {}
+    at.secrets["acceso"] = {"modo": "observar", "allowlist_pat": "pat-fake"}
     at.run()
     assert at.session_state["resultado"] is True
     assert len(at.error) == 0
@@ -1350,8 +1365,9 @@ def _script_puerta_sin_lista():
 SIN_LISTA = [
     ("aplicar", {"hmac_key": CLAVE, "allowlist_pat": "pat-fake"}, (True, True)),
     ("observar", {"hmac_key": CLAVE, "allowlist_pat": "pat-fake"}, (False, True)),
-    ("aplicar", {"hmac_key": CLAVE}, (False, False)),
-    ("aplicar", {"allowlist_pat": "pat-fake"}, (False, False)),
+    ("aplicar", {"hmac_key": CLAVE}, (True, False)),
+    ("aplicar", {"allowlist_pat": "pat-fake"}, (True, False)),
+    ("aplicar", {}, (True, False)),
     ("observar", {}, (False, False)),
 ]
 
