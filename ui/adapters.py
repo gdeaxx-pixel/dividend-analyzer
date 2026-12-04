@@ -230,6 +230,12 @@ def cashflow_data(stats: dict, ticker: str, tax_summary: dict = None) -> dict:
     # (Regla 3b: dos vistas del mismo número) por el importe del Cash In Lieu.
     otros = _f(stats.get("misc_cash_total"))
 
+    # Lo cobrado por ventas: lo comprado menos lo que queda puesto. El recorrido en dólares
+    # parte de lo que queda puesto; los porcentajes se miden sobre todo lo comprado, la misma
+    # base que `roi_percent` (Regla 1, nota del 2026-11-27).
+    ventas = max(_todo_lo_comprado(stats) - pocket, 0.0)
+    comprado = pocket + ventas
+
     total_trabajando = pocket + drip
     mercado = valor_hoy - total_trabajando
     capital_actual = valor_hoy + cash + otros
@@ -249,6 +255,8 @@ def cashflow_data(stats: dict, ticker: str, tax_summary: dict = None) -> dict:
     return {
         "ticker": ticker,
         "POCKET": round(pocket, 2),
+        "COMPRADO": round(comprado, 2),
+        "VENTAS": round(ventas, 2),
         "BRUTO": round(bruto, 2),
         "IMPUESTO": round(impuesto, 2),
         "NETO": round(neto, 2),
@@ -1061,7 +1069,7 @@ def impuestos_data(resultados: dict, perfil: dict, forms_1042s: list,
 # Las cifras que este guard compara. Todas tienen que ser números reales antes de
 # entrar a cualquier resta: ver la nota sobre NaN en `verificar_identidades`.
 _CLAVES_FINITAS = (
-    "BRUTO", "NETO", "IMPUESTO", "DRIP", "CASH", "OTROS", "POCKET",
+    "BRUTO", "NETO", "IMPUESTO", "DRIP", "CASH", "OTROS", "POCKET", "COMPRADO", "VENTAS",
     "TOTAL_TRABAJANDO", "MERCADO", "VALOR_HOY", "CAPITAL_ACTUAL", "RESULTADO",
 )
 
@@ -1130,6 +1138,9 @@ def verificar_identidades(datos: dict, stats: dict = None, tolerancia: float = 0
           datos["VALOR_HOY"] + datos["CASH"] + _f(datos.get("OTROS")))
     check("resultado = capital actual − bolsillo",
           datos["RESULTADO"], datos["CAPITAL_ACTUAL"] - datos["POCKET"])
+    if "COMPRADO" in datos:
+        check("bolsillo = comprado − ventas",
+              datos["POCKET"], datos["COMPRADO"] - _f(datos.get("VENTAS")))
 
     # Regla 1: el capital aportado es invariante. No puede depender de ninguna cifra
     # fiscal — si el bolsillo se moviera al aplicar ROC, esta comprobación no lo vería,
@@ -2617,6 +2628,7 @@ def metodo_real_data(resultados: dict, df, tasa_pct, pais: str | None = None) ->
     con_ficha, sin_ficha = [], []
     ym_medido: dict[str, dict] = {}
     tot_inv = tot_div = tot_val = tot_retD = tot_impuesto = tot_neto_decl = 0.0
+    tot_comprado = tot_ventas = 0.0
 
     for tk, stats in sorted((resultados or {}).items()):
         if not _tiene_datos(stats):
@@ -2632,6 +2644,7 @@ def metodo_real_data(resultados: dict, df, tasa_pct, pais: str | None = None) ->
             continue
 
         pocket, bruto, valor_hoy = cf["POCKET"], cf["BRUTO"], cf["VALOR_HOY"]
+        comprado, ventas = cf["COMPRADO"], cf["VENTAS"]
         ret_d = cf["RESULTADO"]
 
         # Una cifra no finita NO puede llegar a un total. Si el precio de hoy no se pudo
@@ -2657,21 +2670,25 @@ def metodo_real_data(resultados: dict, df, tasa_pct, pais: str | None = None) ->
         filas.append({
             "t": tk, "ini": inicio,
             "inv": pocket, "div": bruto, "tot": round(pocket + bruto, 2), "val": valor_hoy,
+            "comprado": comprado, "ventas": ventas,
             "convencion": stats.get("dividend_base_convention"),
         })
         tot_inv += pocket; tot_div += bruto; tot_val += valor_hoy; tot_retD += ret_d
+        tot_comprado += comprado; tot_ventas += ventas
         tot_impuesto += cf["IMPUESTO"]
 
-        pb = (bruto / pocket) if pocket > 0 else 0.0
-        ret_pct = (ret_d / pocket * 100.0) if pocket > 0 else 0.0
+        # Los ratios se miden sobre todo lo comprado. Lo que queda puesto (`inv`) se encoge
+        # con cada venta: dividir por ello inflaba el payback y el retorno de quien vendió.
+        pb = (bruto / comprado) if comprado > 0 else 0.0
+        ret_pct = (ret_d / comprado * 100.0) if comprado > 0 else 0.0
         fila_ratio = {"t": tk, "pb": round(pb, 4), "ret": round(ret_pct, 2), "retD": round(ret_d, 2)}
-        if pais_declarado and pocket > 0:
+        if pais_declarado and comprado > 0:
             # `net_estimated` = lo que en definitiva se queda el fisco tras la
             # reclasificación ROC, YA calculado a la tasa del perfil del usuario
             # (`logic.build_tax_summary`, Regla 4: usa el ROC% como palanca fiscal, no
             # como medida de daño al NAV) — nunca el 30% plano de «La matriz».
             neto_decl = bruto - _f(tax.get("net_estimated"), cf["IMPUESTO"])
-            fila_ratio["pbn"] = round(neto_decl / pocket, 4)
+            fila_ratio["pbn"] = round(neto_decl / comprado, 4)
             tot_neto_decl += neto_decl
         ratios.append(fila_ratio)
 
@@ -2692,19 +2709,20 @@ def metodo_real_data(resultados: dict, df, tasa_pct, pais: str | None = None) ->
         return None
 
     tot = {"inv": round(tot_inv, 2), "div": round(tot_div, 2),
-           "tot": round(tot_inv + tot_div, 2), "val": round(tot_val, 2)}
-    ret_tot_pct = (tot_retD / tot_inv * 100.0) if tot_inv > 0 else 0.0
-    ratios_tot = {"pb": round(tot_div / tot_inv, 4) if tot_inv > 0 else 0.0,
+           "tot": round(tot_inv + tot_div, 2), "val": round(tot_val, 2),
+           "comprado": round(tot_comprado, 2), "ventas": round(tot_ventas, 2)}
+    ret_tot_pct = (tot_retD / tot_comprado * 100.0) if tot_comprado > 0 else 0.0
+    ratios_tot = {"pb": round(tot_div / tot_comprado, 4) if tot_comprado > 0 else 0.0,
                   "ret": round(ret_tot_pct, 2), "retD": round(tot_retD, 2)}
-    if pais_declarado and tot_inv > 0:
-        ratios_tot["pbn"] = round(tot_neto_decl / tot_inv, 4)
+    if pais_declarado and tot_comprado > 0:
+        ratios_tot["pbn"] = round(tot_neto_decl / tot_comprado, 4)
 
     payback_contraejemplo = _payback_contraejemplo(ratios)
 
     xirr_pct = _xirr_cartera(resultados, [f["t"] for f in filas])
     escalera = None
-    if tot_inv > 0:
-        hoja_pct = tot_div / tot_inv * 100.0
+    if tot_comprado > 0:
+        hoja_pct = tot_div / tot_comprado * 100.0
         escalera = {
             "hojaPct": round(hoja_pct, 2),
             "realPct": round(ret_tot_pct, 2), "realD": round(tot_retD, 2),

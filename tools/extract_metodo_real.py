@@ -76,6 +76,7 @@ PANEL = """    <div class="panel" id="met-panel-matriz2" role="tabpanel">
       </div>
       <p class="cmp-notes" id="m2Notes"></p>
       <p class="cmp-notes" id="m2Excluidos"></p>
+      <p class="cmp-notes" id="m2Ventas" hidden></p>
 
       <div class="he-block">
         <p class="he-block-lab">El rendimiento</p>
@@ -140,7 +141,7 @@ SCRIPT = """(function initMatriz2() {
     (function renderMatriz() {
       var rows = "";
       DATA.matriz.forEach(function (r) {
-        var divOk = r.div >= r.inv;
+        var divOk = r.div >= (r.comprado > 0 ? r.comprado : r.inv);
         var valOk = r.val >= r.inv;
         rows +=
           '<div class="he-c he-l he-row-lab he-tk he-muted">' + r.t + '</div>' +
@@ -167,6 +168,20 @@ SCRIPT = """(function initMatriz2() {
         setHtml("m2Excluidos",
           '<span class="flag">Excluidos de esta matriz</span> (sus cifras no reconciliaron): ' +
           DATA.excluidos.map(function (e) { return e.t + ' (' + e.motivo + ')'; }).join('; ') + '.');
+      }
+
+      // Con ventas, «Inversión» es lo que queda puesto y los ratios se miden sobre lo comprado.
+      var conVentas = DATA.matriz.filter(function (r) { return r.ventas > 0.005; });
+      if (conVentas.length) {
+        var nv = document.getElementById("m2Ventas");
+        var uno = conVentas.length === 1;
+        nv.textContent = "Con ventas: " +
+          conVentas.map(function (r) { return r.t + " (compró " + fmtMoney(r.comprado) + ")"; }).join(", ") +
+          ". En " + (uno ? "ese fondo" : "esos fondos") + " la columna Inversión es lo que queda puesto después de lo que " +
+          "devolvieron las ventas. El payback, el retorno y el verde de Dividendos se miden sobre lo que " +
+          (uno ? "compró" : "compraron") + ", no sobre esa columna. En el total del portafolio: " +
+          fmtMoney(DATA.tot.comprado) + " comprados, de los que las ventas ya devolvieron " + fmtMoney(DATA.tot.ventas) + ".";
+        nv.hidden = false;
       }
     })();
 

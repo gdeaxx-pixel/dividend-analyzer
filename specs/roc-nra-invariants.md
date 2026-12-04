@@ -76,6 +76,21 @@ Causa raíz: no existe una fuente única del "impuesto neto real de esta posici�
 > **Siguen sobre el flujo neto** las vistas que parten de `cashflow_data` (Cash flow, la hoja
 > y el Método tradicional): su `POCKET` y sus porcentajes no cambiaron en este paso. Gates:
 > `test_ventas_sobre_lo_comprado.py`.
+>
+> **Nota (2026-12-04, Cash flow, la hoja y el Método — cierra la D3).** El párrafo anterior
+> ya no vale para los porcentajes. `cashflow_data` publica `COMPRADO` (`capital_comprado`) y
+> `VENTAS` (`COMPRADO − POCKET`), y los porcentajes de las tres vistas dividen por
+> `COMPRADO`: el rendimiento de cada paso del recorrido, el retorno de la hoja y, en el
+> Método, el payback (bruto y neto), el retorno por fondo y del portafolio, los peldaños de
+> la escalera y el rendimiento realizado. Así el retorno de un fondo es el mismo número en
+> su tarjeta (`roi_percent`), en su recorrido y en el Método.
+>
+> **Los dólares no cambiaron.** `POCKET` sigue siendo el flujo neto: de él parte el
+> recorrido, es la «Inversión» de la hoja y de la matriz del Método, y `RESULTADO` sigue
+> siendo `CAPITAL_ACTUAL − POCKET`. Con ventas la pantalla lo rotula «Queda puesto» y dice
+> cuánto se compró y cuánto devolvieron las ventas. `verificar_identidades` comprueba
+> `POCKET = COMPRADO − VENTAS`. Sin ventas las dos bases son la misma cifra y nada cambia.
+> Gates: `test_cashflow_hoja_metodo_sobre_comprado.py`.
 
 ---
 

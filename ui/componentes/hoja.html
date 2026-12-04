@@ -1048,6 +1048,7 @@
       </div>
 
       <p class="he-context" id="heContext"></p>
+      <p class="he-context" id="heVentas" hidden></p>
 
       <div class="he-scroll">
         <!-- Dos lecturas de la MISMA posición, una debajo de otra en la misma
@@ -1147,7 +1148,10 @@
     function money(x) { return "$" + miles(x); }
     function neg(x) { return "−$" + miles(x); }
     function signed(x) { return (x >= 0 ? "+" : "−") + "$" + miles(x); }
-    function pctOf(x) { var p = x / POCKET * 100; return (p >= 0 ? "+" : "−") + Math.abs(p).toFixed(1) + "%"; }
+    // Con ventas el porcentaje se mide sobre todo lo comprado, no sobre lo que queda puesto.
+    var COMPRADO = D.COMPRADO > 0 ? D.COMPRADO : POCKET, VENTAS = D.VENTAS > 0 ? D.VENTAS : 0;
+    var HAY_VENTAS = VENTAS > 0.005;
+    function pctOf(x) { var p = x / COMPRADO * 100; return (p >= 0 ? "+" : "−") + Math.abs(p).toFixed(1) + "%"; }
     function setText(id, txt) { var el = document.getElementById(id); if (el) el.textContent = txt; }
     function setHtml(id, html) { var el = document.getElementById(id); if (el) el.innerHTML = html; }
 
@@ -1174,6 +1178,12 @@
     // El contexto de la posición va arriba: con un solo ETF, fecha y ticker serían
     // dos columnas constantes repetidas en las dos filas.
     setHtml("heContext", TICKER + " · desde el " + INICIO);
+    if (HAY_VENTAS) {
+      setText("heVentas", "Compraste " + money(COMPRADO) + " y tus ventas ya te devolvieron " + money(VENTAS) +
+        ". La inversión de la hoja son los " + money(POCKET) + " que quedan puestos; los porcentajes se miden sobre los " +
+        money(COMPRADO) + " que compraste.");
+      var _hv = document.getElementById("heVentas"); if (_hv) _hv.hidden = false;
+    }
 
     // Fila 1 — la hoja tal como la tienes. Las cuatro columnas del desglose llevan
     // un guion: esa información no existe en ella.
@@ -1297,7 +1307,7 @@
     var naiveCls = APARENTE >= 0 ? "up" : "dn";
     setHtml("heCompareNaive",
       'Tu hoja dice que ' + naiveVerbo + ' <b class="' + naiveCls + '">' + money(APARENTE) + '</b>. Pero de los ' + money(TOTALINV) +
-      ' que llama «total invertido», solo <b>' + money(POCKET) + '</b> salieron de tu bolsillo: ' +
+      ' que llama «total invertido», solo <b>' + money(POCKET) + '</b> ' + (HAY_VENTAS ? 'quedan puestos' : 'salieron') + ' de tu bolsillo: ' +
       'los otros ' + money(NETO) + ' son retorno que el fondo te devolvió, no capital que pusiste. ' +
       'Enciende <b>«Corregir la hoja»</b> para ver qué más le falta.');
     var honestVerbo = RESULTADO >= 0 ? "la ganancia real es" : "la pérdida real es";
@@ -1312,7 +1322,9 @@
     // tooltips por encabezado — mismo patrón que el waterfall (showTip global en mouseenter/mousemove)
     var HE_TIP = {
       lectura: "Dos lecturas de la <b>misma</b> posición y los <b>mismos</b> pagos: arriba la de tu hoja de cálculo, abajo la corregida. Lee cada columna hacia abajo para ver dónde cambia el número — y dónde no.",
-      inversion: "Lo que pusiste de tu <b>bolsillo</b> (costo base): el capital real que aportaste, sin contar dividendos.",
+      inversion: HAY_VENTAS
+        ? "Lo que queda puesto de tu <b>bolsillo</b>: lo que compraste menos lo que ya te devolvieron tus ventas, sin contar dividendos."
+        : "Lo que pusiste de tu <b>bolsillo</b> (costo base): el capital real que aportaste, sin contar dividendos.",
       netos: "Los dividendos que de verdad entraron a tu cuenta, <b>ya descontado</b> el impuesto NRA. Incluye lo reinvertido (DRIP) y el efectivo.",
       bruto: "El dividendo <b>bruto</b>: lo que el fondo declaró, <b>antes</b> de la retención de impuesto a extranjeros.",
       // La tasa se rotula con el perfil declarado, no con un literal: esta columna muestra

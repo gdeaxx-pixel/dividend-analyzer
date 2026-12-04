@@ -263,6 +263,7 @@
   .v-pct.loss { color: var(--loss); }
   .v-pct-lab { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 700; color: var(--ink-mut); }
   .v-pct-sep { color: var(--ink-mut); }
+  .v-ventas { font-size: 12px; line-height: 1.45; color: var(--ink-mut); margin: 8px 0 0; max-width: 46ch; }
   /* La cifra no se parte: a 320 px la línea cortaba entre «−» y «$10434.51», y la cifra
      suelta del renglón siguiente se leía positiva. */
   .v-big, .v-pct .num { white-space: nowrap; }
@@ -1116,10 +1117,11 @@
         <p class="v-kick" id="vKick">Tu punto de partida</p>
         <div class="v-big num" id="vBig">$605.43</div>
         <div class="v-pct" id="vPct"><span class="v-pct-lab">Rendimiento</span> <span class="num">+0.0%</span> <span class="v-pct-sep">·</span> <span class="num">+$0.00</span></div>
+        <p class="v-ventas" id="vVentas" hidden></p>
       </div>
       <div class="io">
         <div class="io-row io-in">
-          <span class="io-lab">Pusiste</span>
+          <span class="io-lab" id="ioInLab">Pusiste</span>
           <div class="io-track"><div class="io-fill" id="ioInFill" style="width:62.65%"></div><div class="io-ghost" id="ioInGhostWrap" style="padding-left:10px"><span class="num" id="ioInGhost" style="margin-left:0">$605.43</span></div></div>
         </div>
         <div class="io-row io-out">
@@ -1166,6 +1168,11 @@
   var POCKET = D.POCKET, BRUTO = D.BRUTO, IMPUESTO = D.IMPUESTO, NETO = D.NETO, DRIP = D.DRIP, CASH = D.CASH, TOTAL_TRABAJANDO = D.TOTAL_TRABAJANDO, MERCADO = D.MERCADO, VALOR_HOY = D.VALOR_HOY, CAPITAL_ACTUAL = D.CAPITAL_ACTUAL, RESULTADO = D.RESULTADO, PICO = D.PICO;
   // Lo que la cascada acumula tras el dividendo bruto. No es PICO: PICO es la escala del
   // mosaico (la mayor suma de cualquier paso) y solo coincide con esto por casualidad.
+  // Con ventas, el recorrido en dólares sigue lo que queda puesto (POCKET) y el porcentaje se
+  // mide sobre todo lo comprado: lo que queda puesto se encoge con cada venta.
+  var COMPRADO = D.COMPRADO > 0 ? D.COMPRADO : POCKET, VENTAS = D.VENTAS > 0 ? D.VENTAS : 0;
+  var HAY_VENTAS = VENTAS > 0.005;
+  var PUESTO = HAY_VENTAS ? "lo que queda puesto" : "lo que pusiste";
   var CON_BRUTO = POCKET + BRUTO;
   // Efectivo no distributivo (`misc_cash_total`). Fallback a 0 para los datos viejos
   // que no traen la clave: sin él, un `undefined` se propagaría a cada suma.
@@ -1243,12 +1250,20 @@
     ioInFill.style.width = (ratio * 100).toFixed(2) + "%";
     ioInGhost.textContent = "$" + miles(POCKET);
     placeGhostAt(ratio, ioInGhostWrap, ioInGhost);
+    if (HAY_VENTAS) {
+      document.getElementById("ioInLab").textContent = "Queda puesto";
+      var nota = document.getElementById("vVentas");
+      nota.textContent = "Compraste $" + miles(COMPRADO) + " y tus ventas ya te devolvieron $" + miles(VENTAS) +
+        ". El recorrido sigue los $" + miles(POCKET) + " que quedan puestos; el rendimiento se mide sobre los $" +
+        miles(COMPRADO) + " que compraste.";
+      nota.hidden = false;
+    }
   })();
 
   function updateVerdict(step) {
     var isFinal = step === 7;
     var val = isFinal ? CAPITAL_ACTUAL : STEP_VALUES[step];
-    var pct = (val / POCKET - 1) * 100;
+    var pct = (val - POCKET) / COMPRADO * 100;
     var deltaUsd = val - POCKET;
     var state = (!isFinal && step === 0) ? "base" : (deltaUsd >= 0 ? "up" : "loss");
     var colorVar = state === "up" ? "var(--accent)" : state === "loss" ? "var(--loss)" : "var(--ink-mut)";
@@ -1294,7 +1309,9 @@
     { segs:[{cls:"s-anchor", lo:0, hi:POCKET}],
       amt:"$" + miles(POCKET), cap:"base", lab:"Tu bolsillo", run:POCKET,
       th:"Tu bolsillo", tv:"+$" + miles(POCKET),
-      td:"Lo que pusiste de tu propio dinero. Es tu costo — la vara con la que se mide todo el recorrido." },
+      td:HAY_VENTAS
+        ? "Lo que queda puesto de tu propio dinero: lo que compraste ($" + miles(COMPRADO) + ") menos lo que ya te devolvieron tus ventas ($" + miles(VENTAS) + "). De aquí parte el recorrido."
+        : "Lo que pusiste de tu propio dinero. Es tu costo — la vara con la que se mide todo el recorrido." },
     { segs:[{cls:"s-transito", lo:POCKET, hi:CON_BRUTO}],
       amt:"+$" + miles(BRUTO), cap:"up", lab:"Dividendo bruto", run:CON_BRUTO,
       th:"Dividendo bruto", tv:"+$" + miles(BRUTO),
@@ -1318,7 +1335,7 @@
     { segs:[{cls:"s-anchor", lo:0, hi:VALOR_HOY}].concat(segsEfectivo()),
       amt:resultadoAmt, cap:resultadoCap, lab:"Resultado real", sub:HAY_OTROS ? ((OTROS >= 0 ? "+ $" : "− $") + miles(Math.abs(OTROS)) + " " + OTROS_LABEL) : "vs. tu bolsillo", run:null,
       th:"Resultado real", tv:resultadoAmt,
-      td:"Lo que tienes hoy ($" + miles(CAPITAL_ACTUAL) + ") frente a lo que pusiste ($" + miles(POCKET) + "): el efectivo que apartaste vuelve a sumar aquí. La diferencia es lo que el mercado " +
+      td:"Lo que tienes hoy ($" + miles(CAPITAL_ACTUAL) + ") frente a " + PUESTO + " ($" + miles(POCKET) + "): el efectivo que apartaste vuelve a sumar aquí. La diferencia es lo que el mercado " +
         (RESULTADO >= 0 ? "sumó" : "se llevó") + "." +
         (HAY_OTROS ? " Aparte, " + (OTROS >= 0 ? "entraron" : "salieron") + " $" + miles(Math.abs(OTROS)) +
           " por «" + OTROS_LABEL + "»: efectivo que no viene del dividendo — por eso va en su propia franja, rayada." : "") }
@@ -1434,7 +1451,7 @@
       var cl = document.createElement("div");
       cl.className = "costline";
       cl.style.bottom = yPx(POCKET) + "px";
-      cl.innerHTML = '<span class="cl-lab">Lo que pusiste<br>$' + miles(POCKET) + "</span>";
+      cl.innerHTML = '<span class="cl-lab">' + (HAY_VENTAS ? "Lo que queda puesto" : "Lo que pusiste") + '<br>$' + miles(POCKET) + "</span>";
       plot.appendChild(cl);
     }
 
@@ -1449,8 +1466,8 @@
     if (step === 7) {
       document.getElementById("stepNote").innerHTML = RESULTADO >= 0
         ? ("<b>Resultado real</b> · La franja rayada mide lo que tienes hoy por encima de " +
-           "lo que pusiste (la línea roja): eso es lo que el mercado sumó.")
-        : ("<b>Resultado real</b> · La franja rayada mide el hueco entre lo que pusiste " +
+           PUESTO + " (la línea roja): eso es lo que el mercado sumó.")
+        : ("<b>Resultado real</b> · La franja rayada mide el hueco entre " + PUESTO + " " +
            "(la línea roja) y lo que te queda hoy: eso es lo que el mercado se llevó.");
     } else {
       var last = cols[lastRealIdx];
