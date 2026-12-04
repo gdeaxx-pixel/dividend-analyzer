@@ -274,6 +274,28 @@ Un número que usa el ROC% para medir daño al NAV está mal. Un número que ign
 - **WHEN** un fondo reporta un ROC% de 80% en su distribución más reciente
 - **THEN** la app NO usa ese 80% para calificar la salud del NAV; `classify_roc_health` evalúa exclusivamente la tendencia histórica del NAV para determinar si la distribución es destructiva
 
+> **Nota (2026-12-04, lo que hace el código — decisión D5).** El escenario de arriba dice
+> «exclusivamente» y el código nunca lo cumplió así: desde julio `classify_roc_health` usa
+> además el ROC% como **segunda señal**. Se actualiza el contrato para que diga lo que hay:
+>
+> - **La tendencia del NAV manda y es condición necesaria.** Sin NAV cayendo
+>   (`price_cagr < −ROC_HEALTH_NAV_FLAT_PCT`, 2 %/año) ningún ROC%, por alto que sea, da
+>   «destructive»: con el NAV subiendo (o plano y retorno total positivo) el veredicto es
+>   «accounting» y el ROC se rotula como clasificación fiscal; plano sin esa señal, «mixed».
+>   Ese es el caso que protege el escenario.
+> - **Con el NAV cayendo, el ROC% separa «destructive» de «mixed».** ROC alto → «destructive»
+>   (salvo que el subyacente caiga a la par, margen `ROC_HEALTH_REL_TOL_PCT`: «mixed»); ROC
+>   bajo → «mixed», o «destructive» si además el retorno total es ≤ 0. Mismo precio cayendo:
+>   ROC 10 % → «mixed», ROC 80 % → «destructive».
+> - **«Alto» es ≥ 50 %** (`ROC_HEALTH_HIGH_PCT`), con margen para que el veredicto no
+>   parpadee de un mes a otro: viniendo de «destructive» se sale por debajo de 45 %
+>   (`ROC_HEALTH_HIGH_EXIT_PCT`); viniendo de «accounting» o «mixed» se entra por encima de
+>   55 % (`ROC_HEALTH_HIGH_ENTER_PCT`).
+>
+> Lo que sigue prohibido es el cruce de carriles en las **cifras**: el ROC% de este veredicto
+> no entra en ningún cálculo fiscal, y la devolución (`estimate_roc_refund*`) no mira la
+> tendencia del NAV. Gates: los tests de `classify_roc_health` en `test_logic.py`.
+
 **Scenario:** Cálculo fiscal que ignora el ROC
 - **WHEN** se calcula la retención NRA neta de una posición con distribuciones clasificadas parcialmente como ROC
 - **THEN** el cálculo debe incorporar el ROC% vía `estimate_roc_refund*`; una cifra de "impuesto neto" que trata toda la distribución como dividendo ordinario (ignorando el ROC) se considera incompleta y no debe presentarse como final
