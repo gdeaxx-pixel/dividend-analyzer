@@ -75,18 +75,23 @@ def refresco_recortado(n_nuevo, n_previo, tk=None) -> bool:
 
 
 def _parse_pct(v):
-    m = re.search(r"(\d{1,3}(?:\.\d+)?)", str(v))
+    m = re.search(r"(\d{1,3}(?:[.,]\d+)?)", str(v))
     if not m:
         return None
     try:
-        p = float(m.group(1))
+        p = float(m.group(1).replace(",", "."))
         return p if 0 <= p <= 100 else None
     except ValueError:
         return None
 
 
 def _parse_money(v):
-    m = re.search(r"(\d+(?:\.\d+)?)", str(v).replace(",", ""))
+    texto = str(v)
+    # Una sola coma, sin punto y con 1, 2 o más de 3 cifras detrás es la coma decimal; el
+    # separador de miles lleva siempre grupos de tres y nunca sigue a un cero solo.
+    if re.fullmatch(r"[^\d]*(?:\d+,(?:\d{1,2}|\d{4,})|0,\d+)[^\d]*", texto):
+        texto = texto.replace(",", ".")
+    m = re.search(r"(\d+(?:\.\d+)?)", texto.replace(",", ""))
     return float(m.group(1)) if m else None
 
 

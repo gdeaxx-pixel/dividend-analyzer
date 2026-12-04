@@ -115,7 +115,10 @@ def download_all(dest_dir):
 
 
 def _num(v):
-    return float(v) if isinstance(v, (int, float)) else 0.0
+    """`None` si la celda no trae un número: una columna sin llenar no es un 0 % publicado."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    return float(v)
 
 
 def _find_header_row(ws, max_scan_rows=30):
@@ -242,29 +245,34 @@ def parse_pdf(path, doc_year):
                 if not tk or not tk.isalpha():
                     continue
                 total = _num_str(rl[PDF_COL_TOTAL])
+                if total is None:
+                    continue
                 roc = _num_str(rr[PDF_COL_ROC])
                 rows_out.append((tk, doc_year, total, roc))
     return rows_out
 
 
 def _num_str(s):
-    if s in (None, ""):
-        return 0.0
+    """`None` si no hay número (vacío, guion, texto)."""
     try:
-        return float(s)
-    except ValueError:
-        return 0.0
+        return float(str(s).replace(",", "").strip())
+    except (TypeError, ValueError):
+        return None
 
 
 def aggregate(tagged_rows):
     """tagged_rows: [(ticker, año, j, z, source_doc, source_url), ...] ->
-    {ticker: {año: {"j":.., "z":.., "docs": {...}, "urls": {...}}}}"""
+    {ticker: {año: {"j":.., "z":.., "docs": {...}, "urls": {...}, "sin_dato": n}}}.
+    `z` en `None` = la casilla del ROC de esa fila no traía número; se cuenta en `sin_dato`."""
     agg = {}
     for tk, year, j, z, doc, url in tagged_rows:
         bucket = agg.setdefault(tk, {}).setdefault(
-            year, {"j": 0.0, "z": 0.0, "docs": set(), "urls": set()})
+            year, {"j": 0.0, "z": 0.0, "docs": set(), "urls": set(), "sin_dato": 0})
         bucket["j"] += j
-        bucket["z"] += z
+        if z is None:
+            bucket["sin_dato"] += 1
+        else:
+            bucket["z"] += z
         bucket["docs"].add(doc)
         bucket["urls"].add(url)
     return agg
@@ -276,6 +284,12 @@ def build_yaml_entries(agg, asof):
         out[tk] = {}
         for year, d in sorted(years.items()):
             if d["j"] <= 0:
+                continue
+            if d.get("sin_dato"):
+                # Sin la casilla en alguna fila no hay porcentaje de cierre para ese año:
+                # se deja sin entrada y manda el aviso 19a, como en un año sin cierre.
+                print(f"AVISO: {tk} {year}: {d['sin_dato']} fila(s) sin número en la casilla "
+                      "del ROC; ese año queda sin cierre.", file=sys.stderr)
                 continue
             pct = round(d["z"] / d["j"] * 100, 2)
             docs = sorted(d["docs"])

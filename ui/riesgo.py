@@ -66,7 +66,7 @@ def _receta_referencia() -> dict | None:
 
 
 @st.cache_data(ttl=6 * 3600, show_spinner=False)
-def _historias_riesgo(tickers: tuple[str, ...]) -> tuple[dict, list]:
+def _historias_riesgo_cacheado(tickers: tuple[str, ...]) -> tuple[dict, list]:
     """Historia ['Close', 'Dividends'] por ticker vía `price_cache.load_history` (caché →
     en vivo → caché vencido). Vacía o con error → a la lista de sin historia."""
     import price_cache
@@ -81,7 +81,19 @@ def _historias_riesgo(tickers: tuple[str, ...]) -> tuple[dict, list]:
             sin_historia.append(t)
         else:
             historias[t] = h
+    if sin_historia:
+        raise logic._NoCachear((historias, sorted(sin_historia)))
     return historias, sorted(sin_historia)
+
+
+@st.cache_data(ttl=logic._TTL_FALLO_DE_MERCADO_S, show_spinner=False)
+def _historias_riesgo(tickers: tuple[str, ...]) -> tuple[dict, list]:
+    """Con algún fondo sin historia el resultado dura un minuto y no seis horas: el fallo
+    de mercado no se queda guardado más que en el caché principal."""
+    try:
+        return _historias_riesgo_cacheado(tickers)
+    except logic._NoCachear as e:
+        return e.valor
 
 
 _DIR_ESTRES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "knowledge", "estres_2022")
