@@ -46,6 +46,19 @@ def test_la_simulacion_compra_el_primer_dia_que_tiene_cierre():
     assert r.daily.index[0] == dias[1], "la corrida empieza el día de la compra"
 
 
+def test_un_cierre_en_cero_tampoco_sirve_para_comprar():
+    dias, h = _historia([0.0, 10.0, 12.0])
+    r = backtest.run_backtest("F", dias[0], initial_capital=100.0, drip=True, history=h)
+    assert r.initial_shares == pytest.approx(10.0) and r.daily.index[0] == dias[1]
+
+
+def test_una_posicion_que_ya_existia_conserva_los_dias_sin_cierre():
+    dias, h = _historia([float("nan"), 10.0, 10.0])
+    h.loc[dias[0], "Dividends"] = 1.0
+    r = backtest.run_backtest("F", dias[0], initial_shares=10.0, drip=True, nra_rate=0.0, history=h)
+    assert len(r.daily) == 3 and r.daily["total_value"].iloc[-1] == pytest.approx(110.0)
+
+
 def test_la_simulacion_sin_hueco_inicial_no_cambia():
     dias, h = _historia([10.0, float("nan"), 10.0, 12.0])
     r = backtest.run_backtest("F", dias[0], initial_capital=100.0, drip=True, history=h)
