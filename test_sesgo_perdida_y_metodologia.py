@@ -142,13 +142,13 @@ def test_cashflow_se_destruyeron_es_condicional():
 
 def test_cashflow_resultado_real_td_sigue_el_signo():
     html = _read(_CASHFLOW)
-    assert '"La diferencia es lo que el mercado se llevó."' not in html
-    assert re.search(r'RESULTADO\s*>=\s*0\s*\?\s*"sumó"\s*:\s*"se llevó"', html)
+    assert "La diferencia es lo que el mercado" not in html
+    assert re.search(r'RESULTADO\s*>=\s*0\s*\?\s*"ganaste"\s*:\s*"perdiste"', html)
 
 
 def test_cashflow_stepnote_final_sigue_el_signo():
     html = _read(_CASHFLOW)
-    assert re.search(r'lo que el mercado "\s*\+\s*\(RESULTADO\s*>=\s*0\s*\?\s*"sumó"\s*:\s*"se llevó"\)', html), (
+    assert re.search(r'tu resultado: lo que "\s*\+\s*\(RESULTADO\s*>=\s*0\s*\?\s*"ganaste"\s*:\s*"perdiste"\)', html), (
         "el texto del último paso (el de su columna, que es el que se muestra) no distingue "
         "ganador/perdedor")
 
