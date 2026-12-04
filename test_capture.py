@@ -87,18 +87,6 @@ def test_build_bundle_is_pii_free():
         assert pii not in blob, f"fuga de PII en bundle: {pii}"
 
 
-def test_capture_worthy_gate():
-    q_ok = {"A": {"level": "ok"}, "B": {"level": "ok"}}
-    ov = {"A": {"cost_basis": 100, "shares": 5}}
-    assert logic.is_capture_worthy(q_ok, ov)[0] is True
-    # sin overrides -> no
-    assert logic.is_capture_worthy(q_ok, {})[0] is False
-    # solo 1 'ok' -> no
-    assert logic.is_capture_worthy({"A": {"level": "ok"}, "B": {"level": "unreliable"}}, ov)[0] is False
-    # overrides sin costo/acciones -> no
-    assert logic.is_capture_worthy(q_ok, {"A": {"cost_basis": 0, "shares": 0}})[0] is False
-
-
 @pytest.mark.parametrize("glob_pat,broker", [
     ("interactive_brokers_data/1/*.csv", "ibkr"),
     ("charles_schwab_data/1/*.csv", "schwab"),

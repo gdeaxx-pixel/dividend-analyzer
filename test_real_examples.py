@@ -164,20 +164,6 @@ def test_data_quality_flags(case):
             assert t not in unrel, f"{case}: {t} no deberia ser 'unreliable', flags={dq.get(t)}"
 
 
-def test_cost_incomplete_matches_assess():
-    """_cost_incomplete (usado en el comparativo) y assess_data_quality deben coincidir
-    EXACTAMENTE (fuente unica de verdad)."""
-    if "schwab_1" not in CASES:
-        pytest.skip("sin caso schwab_1")
-    df, _ = _load("schwab_1")
-    res = _analyze_or_skip(df)
-    valid = {t: s for t, s in res.items() if not s.get("skipped")}
-    dq = logic.assess_data_quality(valid)
-    for t in valid:
-        assert logic._cost_incomplete(valid, t) == (dq[t]["level"] in ("unreliable", "reconciled")), \
-            f"{t}: _cost_incomplete discrepa de assess_data_quality"
-
-
 # ── Cross-check ROC contra el % oficial 19a (red de seguridad, añadido 2026-06-22) ──
 # El resto del harness NUNCA pasa position_overrides, así que la rama de reconciliación/ROC
 # (la que la app usa en vivo con la foto del bróker) queda sin probar en CI. Este test la

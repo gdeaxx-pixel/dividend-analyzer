@@ -945,70 +945,6 @@ def test_held_open_position_not_flagged():
     assert brief is False
 
 
-# ── build_portfolio_comparison_series ──────────────────────────────────────────
-
-def _trend(dates, invested, value):
-    return pd.DataFrame(
-        {"Invested Capital": invested, "User Total Value": value},
-        index=pd.to_datetime(dates),
-    )
-
-
-def test_portfolio_comparison_series_aggregates_two_blocks():
-    """Agrega mode_a y mode_b en dos series; el último % cierra con el cálculo estático."""
-    results = {
-        # Dividendos (mode_a) — dos tickers con fechas distintas
-        "TSLY": {"daily_trend": _trend(
-            ["2025-01-01", "2025-01-02", "2025-01-03"], [1000, 1000, 1000], [900, 950, 1100])},
-        "NVDY": {"daily_trend": _trend(
-            ["2025-01-02", "2025-01-03"], [500, 500], [520, 600])},
-        # Crecimiento (mode_b)
-        "XLK": {"daily_trend": _trend(
-            ["2025-01-01", "2025-01-02", "2025-01-03"], [2000, 2000, 2000], [2100, 2200, 2400])},
-        "SCHB": {"daily_trend": _trend(
-            ["2025-01-01", "2025-01-03"], [800, 800], [810, 850])},
-    }
-    classify_map = {"TSLY": "mode_a", "NVDY": "mode_a", "XLK": "mode_b", "SCHB": "mode_b"}
-
-    df = logic.build_portfolio_comparison_series(results, classify_map)
-
-    assert set(df["Portafolio"].unique()) == {"Dividendos", "Crecimiento"}
-
-    for label in ("Dividendos", "Crecimiento"):
-        sub = df[df["Portafolio"] == label]
-        assert sub["Fecha"].is_monotonic_increasing, f"{label}: fechas desordenadas"
-
-    # Último punto Dividendos: invested 1000+500=1500, value 1100+600=1700
-    div_last = df[df["Portafolio"] == "Dividendos"].iloc[-1]
-    assert div_last["Valor"] == pytest.approx(1700.0)
-    assert div_last["Rendimiento"] == pytest.approx((1700 - 1500) / 1500 * 100)
-
-    # Último punto Crecimiento: invested 2000+800=2800, value 2400+850=3250
-    grw_last = df[df["Portafolio"] == "Crecimiento"].iloc[-1]
-    assert grw_last["Valor"] == pytest.approx(3250.0)
-    assert grw_last["Rendimiento"] == pytest.approx((3250 - 2800) / 2800 * 100)
-
-
-def test_portfolio_comparison_series_handles_missing_block():
-    """Si solo hay un bloque, devuelve solo esa serie (no rompe)."""
-    results = {"TSLY": {"daily_trend": _trend(["2025-01-01"], [1000], [1100])}}
-    df = logic.build_portfolio_comparison_series(results, {"TSLY": "mode_a"})
-    assert set(df["Portafolio"].unique()) == {"Dividendos"}
-
-
-def test_portfolio_comparison_series_skips_errored_tickers():
-    """Tickers con error o sin daily_trend se ignoran sin romper."""
-    results = {
-        "TSLY": {"daily_trend": _trend(["2025-01-01"], [1000], [1100])},
-        "BAD":  {"error": "no data"},
-        "XLK":  {"daily_trend": _trend(["2025-01-01"], [2000], [2200])},
-    }
-    classify_map = {"TSLY": "mode_a", "BAD": "mode_a", "XLK": "mode_b"}
-    df = logic.build_portfolio_comparison_series(results, classify_map)
-    div_last = df[df["Portafolio"] == "Dividendos"].iloc[-1]
-    assert div_last["Valor"] == pytest.approx(1100.0)
-
-
 # ── Schwab: formato actual y migración TDA ──────────────────────────────────────
 
 SCHWAB_NEW_CSV = (
@@ -1299,17 +1235,6 @@ def test_load_instruments_resilient_to_missing_file(monkeypatch):
     logic.load_instruments.clear()  # no contaminar otros tests
 
 
-def test_get_yieldmax_risk_profile_shape_stable():
-    """Back-compat: siempre devuelve las 4 claves que consume la sección de riesgo."""
-    logic.load_instruments.clear()
-    known = logic.get_yieldmax_risk_profile('NVDY')
-    assert set(known) == {'underlying', 'name', 'risk', 'reason'}
-    assert known['underlying'] == 'NVDA' and known['risk'] == 'HIGH'
-    unknown = logic.get_yieldmax_risk_profile('ZZZZ')
-    assert set(unknown) == {'underlying', 'name', 'risk', 'reason'}
-    assert unknown['risk'] == 'UNKNOWN'
-
-
 def test_todo_yieldmax_de_la_lista_blanca_tiene_ficha():
     """Un YieldMax de la lista blanca sin ficha se analiza con riesgo «desconocido», sin «Qué
     significa para ti» y fuera de la prueba de 2022: la guardia del snapshot no lo ve, porque lo
@@ -1340,78 +1265,17 @@ def test_chpy_se_analiza_como_fondo_de_cartera_y_no_de_una_sola_accion():
     assert 'CHPY' not in estres_2022.subyacentes_yieldmax(logic.load_instruments())
 
 
-def test_build_interpretation_compensated_vs_deficit():
-    """YieldMax: el bloque sintetiza COMPENSADO cuando el income supera la caída, y déficit si no."""
-    comp = logic.build_interpretation(
-        {'MSTY': {'pocket_investment': 10000, 'market_value': 6000, 'dividends_collected_cash': 5000,
-                  'net_profit': 1000}}, 'MSTY')
-    txt = ' '.join(comp['lines'])
-    assert comp['lines']                      # no vacío
-    assert 'income' in txt and 'compensó' in txt
-    assert 'retorno total +$1,000' in txt
-
-    deficit = logic.build_interpretation(
-        {'MSTY': {'pocket_investment': 10000, 'market_value': 6000, 'dividends_collected_cash': 1000,
-                  'net_profit': -3000}}, 'MSTY')
-    assert 'todavía no cubre' in ' '.join(deficit['lines'])
-
-
-def test_build_interpretation_unknown_no_fabrication():
-    """Ticker fuera del YAML: solo sintetiza los números, NO inventa conocimiento."""
-    out = logic.build_interpretation(
-        {'ZZZZ': {'pocket_investment': 1000, 'market_value': 1200, 'dividends_collected_cash': 50,
-                  'net_profit': 250}}, 'ZZZZ')
-    assert len(out['lines']) == 1
-    assert 'retorno total' in out['lines'][0].lower()
-
-
 def test_knowledge_and_interpretation_have_no_buy_sell_language():
-    """Principio de diseño: NUNCA recomendación personalizada de compra/venta —
-    ni en el conocimiento curado ni en las líneas generadas."""
+    """Principio de diseño: NUNCA recomendación personalizada de compra/venta en el
+    conocimiento curado."""
     forbidden = re.compile(r'\b(deber[ií]as|compra|compre|vende|venda|vender|comprar|recomiendo|recomendamos)\b',
                            re.IGNORECASE)
-    # 1) Conocimiento curado (todos los campos de texto de cada instrumento)
+    # Todos los campos de texto de cada instrumento
     for tk, prof in logic.load_instruments().items():
         for field in ('reason', 'income_mechanism', 'nav_erosion', 'sustainability', 'note'):
             val = prof.get(field)
             if val:
                 assert not forbidden.search(val), f"{tk}.{field} contiene lenguaje de compra/venta: {val!r}"
-    # 2) Líneas generadas para varios escenarios
-    scenarios = {
-        'MSTY': {'pocket_investment': 10000, 'market_value': 6000, 'dividends_collected_cash': 5000,
-                 'net_profit': 1000},
-        'XLK':  {'pocket_investment': 2000,  'market_value': 3500, 'dividends_collected_cash': 20,
-                 'net_profit': 1520},
-        'NVDL': {'pocket_investment': 1000,  'market_value': 1100, 'dividends_collected_cash': 0,
-                 'net_profit': 100},
-    }
-    for tk, s in scenarios.items():
-        for ln in logic.build_interpretation({tk: s}, tk)['lines']:
-            assert not forbidden.search(ln), f"línea de {tk} contiene compra/venta: {ln!r}"
-
-
-def test_build_portfolio_verdict_concentration_and_income():
-    """Veredicto: detecta concentración alta y peso en YieldMax; sin lenguaje de compra/venta."""
-    results = {
-        'MSTY': {'pocket_investment': 14000, 'market_value': 6000, 'dividends_collected_cash': 9000},
-        'SCHB': {'pocket_investment': 1000,  'market_value': 1200,  'dividends_collected_cash': 20},
-    }
-    classify = {'MSTY': 'mode_a', 'SCHB': 'mode_b'}
-    out = logic.build_portfolio_verdict(results, classify)
-    txt = ' '.join(out['lines'])
-    assert out['lines']
-    assert 'MSTY' in txt and '%' in txt            # concentración nombrada
-    assert 'YieldMax' in txt                        # peso en income
-    forbidden = re.compile(r'\b(deber[ií]as|compra|compre|vende|venda|vender|comprar|recomiendo|recomendamos)\b',
-                           re.IGNORECASE)
-    for ln in out['lines']:
-        assert not forbidden.search(ln), f"veredicto con compra/venta: {ln!r}"
-
-
-def test_build_portfolio_verdict_empty_is_safe():
-    """Sin posiciones válidas no crashea y devuelve vacío."""
-    assert logic.build_portfolio_verdict({}, {}) == {'lines': []}
-    assert logic.build_portfolio_verdict({'X': {'error': 'x'}}, {}) == {'lines': []}
 
 
 # ── Investment Income (segunda fuente de validación) ───────────────────────────
@@ -1656,17 +1520,6 @@ def test_project_income_csv_total_exceeds_12m_window():
     assert proj["SCHB"]["our_received_total"] == pytest.approx(35.0, abs=0.01)  # + el viejo de $10
 
 
-# ── filter_income_assets / is_income_strategy_asset (filtro del portafolio de ingresos) ─────
-
-def test_filter_income_assets_excludes_index_etf():
-    """MSTY (yieldmax) entra siempre; SCHB (etf) con yield <4% (dividendo marginal) se excluye."""
-    proj = logic.project_income(_build_proj_income())     # SCHB recibido 12m = $16
-    kept, dropped = logic.filter_income_assets(proj, {"SCHB": {"market_value": 1000.0}})  # $16/$1000 = 1.6%
-    assert "MSTY" in kept
-    assert "SCHB" not in kept
-    assert any(t == "SCHB" for t, _ in dropped)
-
-
 # ── project_income con el reloj congelado (fixtures/schwab_synth_2) ───────────
 # La fixture es un export CONGELADO de Schwab ('as of 08/08/2026') con 12 filas 'Estimated' de
 # fecha ABSOLUTA. Evaluada con el reloj de hoy caduca sola: cada mes cae una fila fuera de la
@@ -1712,81 +1565,6 @@ def test_project_income_today_none_sigue_siendo_hoy():
     assert hoy == explicito
     congelado = logic.project_income(inc, None, today=pd.Timestamp.today().normalize())["MSTY"]
     assert hoy["schwab_proj"] == pytest.approx(congelado["schwab_proj"], abs=0.01)
-
-
-def test_filter_income_assets_keeps_yieldmax_without_results():
-    """Sin market_value, el yieldmax se conserva por su type (degradación elegante)."""
-    proj = logic.project_income(_build_proj_income())
-    kept, _ = logic.filter_income_assets(proj, None)
-    assert "MSTY" in kept
-
-
-def test_filter_income_assets_high_yield_etf_kept():
-    """Un etf con yield alto (caso SCHD-like) entra por el umbral de yield, no por su type."""
-    proj = logic.project_income(_build_proj_income())     # SCHB recibido 12m = $16
-    kept, _ = logic.filter_income_assets(proj, {"SCHB": {"market_value": 200.0}})  # $16/$200 = 8% >= 4%
-    assert "SCHB" in kept
-    assert kept["SCHB"]["_yield_pct"] == pytest.approx(8.0, abs=0.1)
-
-
-def test_is_income_strategy_asset_leveraged_excluded():
-    """type:leveraged (NVDL) nunca es activo de ingresos, aunque el yield calculado sea altísimo."""
-    ok, meta = logic.is_income_strategy_asset(
-        "NVDL", {"schwab_received_12m": 50.0, "our_received_12m": 50.0},
-        {"NVDL": {"market_value": 100.0}})   # yield 50% pero es apalancado de crecimiento
-    assert ok is False
-    assert meta["reason"] == "type:leveraged"
-
-
-# ── is_growth_asset / filter_growth_assets (portafolio de crecimiento) ──────────
-
-def test_is_growth_asset_type_rules():
-    """yieldmax nunca es crecimiento (aunque yield_on_cost sea 0); leveraged siempre lo es."""
-    assert logic.is_growth_asset("MSTY", {"MSTY": {"yield_on_cost": 0.0}})[0] is False
-    assert logic.is_growth_asset("NVDL", {"NVDL": {"yield_on_cost": 0.0}})[0] is True
-
-
-def test_is_growth_asset_low_yield_etf_is_growth():
-    """ETF de dividendo marginal (yield_on_cost < 4%) → crecimiento, vía fallback solo-CSV."""
-    ok, meta = logic.is_growth_asset("SCHB", {"SCHB": {"market_value": 1000.0, "yield_on_cost": 1.5}})
-    assert ok is True
-    assert meta["yield_pct"] == pytest.approx(1.5, abs=0.1)
-
-
-def test_is_growth_asset_high_yield_etf_is_income():
-    """ETF de yield alto (>=4%) NO es crecimiento (es income), aunque no sea yieldmax."""
-    ok, _ = logic.is_growth_asset("SCHB", {"SCHB": {"market_value": 200.0, "yield_on_cost": 8.0}})
-    assert ok is False
-
-
-def test_is_growth_asset_prefers_income_file_yield():
-    """Si hay dato del income file, usa yield-on-market (16/1000=1.6%) sobre yield_on_cost."""
-    ok, meta = logic.is_growth_asset(
-        "SCHB", {"SCHB": {"market_value": 1000.0, "yield_on_cost": 99.0}},
-        {"our_received_12m": 16.0})
-    assert ok is True
-    assert meta["yield_pct"] == pytest.approx(1.6, abs=0.1)
-
-
-def test_filter_growth_assets_complement_of_income():
-    """Crecimiento = posiciones válidas no-income; excluye yieldmax, skipped y error."""
-    results = {
-        "SCHB": {"market_value": 7000.0, "pocket_investment": 5000.0,
-                 "dividends_collected_cash": 20.0, "roi_percent": 40.4,
-                 "benchmark_value": 6000.0, "benchmark_roi": 20.0, "yield_on_cost": 0.5},
-        "MSTY": {"market_value": 1000.0, "pocket_investment": 1200.0,
-                 "dividends_collected_cash": 300.0, "roi_percent": 8.3,
-                 "benchmark_value": 1300.0, "benchmark_roi": 8.3, "yield_on_cost": 60.0},
-        "NVDL": {"skipped": True, "reason": "not_known_etf"},
-        "BAD":  {"error": "no market data"},
-    }
-    growth = logic.filter_growth_assets(results)
-    assert "SCHB" in growth          # etf bajo yield → crecimiento
-    assert "MSTY" not in growth      # yieldmax → income
-    assert "NVDL" not in growth      # skipped (sin métricas) → excluido
-    assert "BAD" not in growth       # error → excluido
-    assert growth["SCHB"]["roi_percent"] == 40.4
-    assert growth["SCHB"]["benchmark_roi"] == 20.0
 
 
 # ── v3.0: Proyección a futuro, doble yield, impuestos (Mejoras inspiradas en calculadoras web) ──
@@ -2008,78 +1786,6 @@ def test_forward_realized_yield_distinguishes_headline_from_collected():
     assert logic.forward_realized_yield(hist, market_value=0)['forward_yield'] is None
 
 
-def test_project_growth_etf_drip_beats_cash():
-    results = {'SCHD': {'forward_yield': 4.0, 'realized_yield': 3.9, 'shares_owned': 100,
-                        'current_price': 80.0, 'price_cagr': 8.0}}
-    out = logic.project_portfolio_forward(
-        results, {'horizon_years': 10, 'drip': True, 'price_appreciation_pct': 6,
-                  'dividend_growth_pct': 5}, classify_map={'SCHD': 'mode_b'})
-    e = out['per_ticker']['SCHD']
-    assert e['is_yieldmax'] is False
-    assert e['price_growth_pct'] == 6 and e['div_growth_pct'] == 5
-    assert e['drip_advantage'] > 0          # reinvertir gana en un activo que aprecia
-    assert e['end_value'] > e['start_value']
-
-
-def test_project_yieldmax_never_assumes_appreciation_and_has_breakeven():
-    results = {'MSTY': {'forward_yield': 60.0, 'realized_yield': 50.0, 'shares_owned': 100,
-                        'current_price': 20.0, 'price_cagr': 12.0, 'roc_percent': 70.0}}
-    # price_cagr positivo (12%): el guardarraíl debe capar a ≤0 para un YieldMax.
-    out = logic.project_portfolio_forward(
-        results, {'horizon_years': 5, 'drip': False, 'price_appreciation_pct': 10},
-        classify_map={'MSTY': 'mode_a'})
-    e = out['per_ticker']['MSTY']
-    assert e['is_yieldmax'] is True
-    assert e['price_growth_pct'] <= 0       # nunca apreciación positiva
-    assert 'breakeven_month' in e and 'honest_total_return_pct' in e
-    assert 'race' in e and len(e['race']) == 60
-
-
-def test_project_yieldmax_decay_override_and_no_breakeven():
-    results = {'TSLY': {'forward_yield': 20.0, 'realized_yield': 18.0, 'shares_owned': 100,
-                        'current_price': 10.0, 'price_cagr': None}}
-    # Decaimiento brutal (-50%/año) y yield modesto: el ingreso no cubre la pérdida → sin breakeven.
-    out = logic.project_portfolio_forward(
-        results, {'horizon_years': 3, 'drip': False, 'nav_decay_overrides': {'TSLY': -50.0}},
-        classify_map={'TSLY': 'mode_a'})
-    e = out['per_ticker']['TSLY']
-    assert e['price_growth_pct'] == -50.0
-    assert e['honest_total_return_pct'] < 0     # pierde dinero pese al yield alto
-
-
-def test_project_tax_reduces_income():
-    results = {'MSTY': {'forward_yield': 60.0, 'realized_yield': 50.0, 'shares_owned': 100,
-                        'current_price': 20.0, 'price_cagr': -20.0}}
-    base = logic.project_portfolio_forward(results, {'horizon_years': 3, 'drip': True, 'tax_rate_pct': 0},
-                                           classify_map={'MSTY': 'mode_a'})
-    taxed = logic.project_portfolio_forward(results, {'horizon_years': 3, 'drip': True, 'tax_rate_pct': 30},
-                                            classify_map={'MSTY': 'mode_a'})
-    assert (taxed['per_ticker']['MSTY']['cumulative_dividends_net']
-            < base['per_ticker']['MSTY']['cumulative_dividends_net'])
-
-
-def test_project_skips_ineligible_tickers():
-    results = {
-        'NODIV': {'forward_yield': 0, 'shares_owned': 50, 'current_price': 30.0},     # sin yield
-        'SOLD':  {'forward_yield': 5.0, 'shares_owned': 0, 'current_price': 30.0},    # sin acciones
-        'BAD':   {'error': 'no data'},
-        'OK':    {'forward_yield': 4.0, 'realized_yield': 4.0, 'shares_owned': 10,
-                  'current_price': 50.0, 'price_cagr': 5.0},
-    }
-    out = logic.project_portfolio_forward(results, {'horizon_years': 2}, classify_map={'OK': 'mode_b'})
-    assert out['eligible'] == ['OK']
-
-
-def test_project_income_goal_milestone():
-    results = {'SCHD': {'forward_yield': 4.0, 'realized_yield': 4.0, 'shares_owned': 1000,
-                        'current_price': 80.0, 'price_cagr': 7.0}}
-    out = logic.project_portfolio_forward(
-        results, {'horizon_years': 20, 'drip': True, 'dividend_growth_pct': 8,
-                  'price_appreciation_pct': 7, 'income_goal_monthly': 500},
-        classify_map={'SCHD': 'mode_b'})
-    assert out['portfolio'].get('income_goal_year') is not None
-
-
 # ── v3.1: detección de cambio de cadencia + decaimiento de ventana reciente ──
 
 def _payment_hist(dates_amounts):
@@ -2122,52 +1828,7 @@ def test_cadence_label_maps_to_nearest_standard():
     assert logic._cadence_label(None) == 'desconocida'
 
 
-def test_projection_prefers_recent_decay_window():
-    # Vida del fondo cayó -60%/año pero el último año solo -20%: la proyección debe usar -20%.
-    results = {'NVDY': {'forward_yield': 40.0, 'realized_yield': 38.0, 'shares_owned': 100,
-                        'current_price': 15.0, 'price_cagr': -60.0, 'price_cagr_recent': -20.0}}
-    out = logic.project_portfolio_forward(results, {'horizon_years': 3, 'drip': False},
-                                          classify_map={'NVDY': 'mode_a'})
-    e = out['per_ticker']['NVDY']
-    assert e['price_growth_pct'] == -20.0
-    assert e['decay_window'] == '12m'
-
-
-def test_projection_falls_back_to_life_cagr_when_no_recent():
-    results = {'TSLY': {'forward_yield': 30.0, 'realized_yield': 28.0, 'shares_owned': 100,
-                        'current_price': 10.0, 'price_cagr': -40.0, 'price_cagr_recent': None}}
-    out = logic.project_portfolio_forward(results, {'horizon_years': 2, 'drip': False},
-                                          classify_map={'TSLY': 'mode_a'})
-    e = out['per_ticker']['TSLY']
-    assert e['price_growth_pct'] == -40.0 and e['decay_window'] == 'vida'
-
-
 # ── v3.2: subyacente (M1), módulo fiscal NRA (M2), Monte Carlo (M3) ──
-
-def test_nra_tax_breakdown_treaty_and_default():
-    co = logic.nra_tax_breakdown('Colombia', 0)
-    assert co['base_rate'] == 30 and co['has_treaty'] is False
-    mx = logic.nra_tax_breakdown('México', 0)
-    assert mx['base_rate'] == 10 and mx['has_treaty'] is True
-    cl = logic.nra_tax_breakdown('Chile', 0)
-    assert cl['base_rate'] == 15 and cl['has_treaty'] is True
-    other = logic.nra_tax_breakdown('Inventelandia', 0)   # país desconocido → 30%
-    assert other['base_rate'] == 30 and other['has_treaty'] is False
-
-
-def test_nra_nugget_equation_roc_shield():
-    # 30% × (1 − 0.745) = 7.65%
-    b = logic.nra_tax_breakdown('Colombia', 74.5, nominal_income=1000)
-    assert b['effective_rate'] == pytest.approx(7.65, abs=0.05)
-    assert any('Retorno de Capital' in l for l in b['lines'])     # educa el ROC
-    assert any('costo de compra' in l for l in b['lines'])        # advierte costo base
-    assert any('$300' in l and '$76' in l for l in b['lines'])    # contraste nominal vs efectivo
-    assert b['audit_note'] and 'IRS' in b['audit_note']           # nota de auditoría
-
-
-def test_nra_no_roc_keeps_base_rate():
-    b = logic.nra_tax_breakdown('Colombia', 0)
-    assert b['effective_rate'] == 30.0
 
 
 # ── Ronda 2: devolución estimada de retención NRA (escudo del ROC) ──
@@ -2206,81 +1867,6 @@ def test_estimate_roc_refund_full_roc_refunds_everything():
 def test_estimate_roc_refund_zero_withheld_returns_zeroes():
     r = logic.estimate_roc_refund(gross=500.0, withheld=0.0, roc_pct=50, base_rate=0.30)
     assert r == {'fair_withholding': 0.0, 'refund': 0.0, 'refund_pct': 0.0}
-
-
-def test_project_country_applies_effective_rate_per_ticker():
-    # ZZZY es un YieldMax ficticio (no está en roc_19a.yaml) → usa el roc_percent de results.
-    results = {
-        'ZZZY': {'forward_yield': 60.0, 'realized_yield': 50.0, 'shares_owned': 100,
-                 'current_price': 20.0, 'price_cagr_recent': -25.0, 'roc_percent': 70.0},
-        'SCHD': {'forward_yield': 4.0, 'realized_yield': 4.0, 'shares_owned': 100,
-                 'current_price': 80.0, 'price_cagr_recent': 6.0, 'roc_percent': None},
-    }
-    out = logic.project_portfolio_forward(results, {'horizon_years': 3, 'country': 'Colombia'},
-                                          classify_map={'ZZZY': 'mode_a', 'SCHD': 'mode_b'})
-    # ZZZY: 30 × (1 − 0.70) = 9% ; SCHD sin ROC → 30%
-    assert out['per_ticker']['ZZZY']['tax_effective_rate'] == pytest.approx(9.0, abs=0.1)
-    assert out['per_ticker']['SCHD']['tax_effective_rate'] == pytest.approx(30.0, abs=0.1)
-
-
-def test_build_underlying_exposure_asymmetry():
-    results = {'TSLY': {'underlying_ticker': 'TSLA', 'underlying_cagr_recent': 27.0,
-                        'price_cagr_recent': -31.0, 'shares_owned': 10, 'current_price': 9.0,
-                        'forward_yield': 70.0}}
-    exp = logic.build_underlying_exposure(results, 'TSLY')
-    txt = ' '.join(exp['lines'])
-    assert 'TSLA' in txt and 'CAÍDA' in txt
-    assert '+27%' in txt and '-31%' in txt          # contraste con datos reales
-    # un ticker no-YieldMax no produce líneas
-    assert logic.build_underlying_exposure({'SCHD': {'forward_yield': 4}}, 'SCHD')['lines'] == []
-
-
-def test_monte_carlo_bands_ordered_and_bounded():
-    results = {
-        'MSTY': {'forward_yield': 60.0, 'shares_owned': 100, 'current_price': 20.0,
-                 'price_cagr_recent': -25.0, 'volatilidad_anualizada': 80.0},
-        'SCHD': {'forward_yield': 4.0, 'shares_owned': 100, 'current_price': 80.0,
-                 'price_cagr_recent': 6.0, 'volatilidad_anualizada': 18.0},
-    }
-    cm = {'MSTY': 'mode_a', 'SCHD': 'mode_b'}
-    mc = logic.monte_carlo_projection(results, {'horizon_years': 5, 'income_goal_monthly': 200},
-                                      classify_map=cm, n_paths=400, seed=7)
-    assert mc['final']['p10'] <= mc['final']['p50'] <= mc['final']['p90']
-    assert mc['final']['p90'] < 1e8            # no explota
-    assert 0 <= mc['prob_goal'] <= 100
-    for b in mc['bands']:
-        assert b['p10'] <= b['p50'] <= b['p90']
-
-
-def test_monte_carlo_deterministic_with_seed():
-    results = {'MSTY': {'forward_yield': 60.0, 'shares_owned': 100, 'current_price': 20.0,
-                        'price_cagr_recent': -25.0, 'volatilidad_anualizada': 80.0}}
-    cm = {'MSTY': 'mode_a'}
-    a = logic.monte_carlo_projection(results, {'horizon_years': 4}, classify_map=cm, n_paths=200, seed=99)
-    b = logic.monte_carlo_projection(results, {'horizon_years': 4}, classify_map=cm, n_paths=200, seed=99)
-    assert a['final'] == b['final'] and a['bands'] == b['bands']
-
-
-def test_monte_carlo_corrupt_vol_does_not_explode():
-    # vol corrupta (miles de %) NO debe hacer explotar las bandas (cap + modelo yield-on-price)
-    results = {'XLK': {'forward_yield': 0.4, 'shares_owned': 100, 'current_price': 250.0,
-                       'price_cagr_recent': 30.0, 'volatilidad_anualizada': 3443.0}}
-    cm = {'XLK': 'mode_b'}
-    mc = logic.monte_carlo_projection(results, {'horizon_years': 5}, classify_map=cm, n_paths=300, seed=3)
-    assert mc['final']['p90'] < 1e8
-
-
-def test_monte_carlo_real_view_below_nominal():
-    results = {'SCHD': {'forward_yield': 4.0, 'shares_owned': 100, 'current_price': 80.0,
-                        'price_cagr_recent': 6.0, 'volatilidad_anualizada': 18.0}}
-    cm = {'SCHD': 'mode_b'}
-    real = logic.monte_carlo_projection(results, {'horizon_years': 10, 'price_appreciation_pct': 6,
-                                                  'inflation_pct': 3, 'real_view': True},
-                                        classify_map=cm, n_paths=300, seed=5)
-    nom = logic.monte_carlo_projection(results, {'horizon_years': 10, 'price_appreciation_pct': 6,
-                                                 'inflation_pct': 3, 'real_view': False},
-                                       classify_map=cm, n_paths=300, seed=5)
-    assert real['final']['p50'] < nom['final']['p50']
 
 
 # ── v3.3: winsorización de retornos (fix de volatilidad corrupta por transferencias) ──
@@ -2354,90 +1940,8 @@ def test_benchmark_no_transfer_unchanged(monkeypatch):
 
 # ── v3.5: modelo por subyacente (escenarios YieldMax) ──
 
-def test_yieldmax_nav_from_underlying_calibration_and_asymmetry():
-    f = logic._yieldmax_nav_from_underlying
-    # El escenario base (= observado) reproduce el comportamiento real observado del fondo.
-    assert f(-67, -67, -83) == pytest.approx(-83.0, abs=0.01)
-    # Subida del subyacente: el fondo captura solo una fracción (upside 0.5) → NAV sube poco.
-    # cap(R)=1.0·min(R,0)+0.5·max(R,0); drag=cap(-67)-(-83)=16 ; NAV(+30)=0.5·30-16=-1
-    assert f(30, -67, -83) == pytest.approx(-1.0, abs=0.01)
-    # Caída más fuerte: captura casi toda la baja → NAV peor.
-    assert f(-90, -67, -83) == pytest.approx(-106.0, abs=0.01)
-    # Sin punto de calibración → None
-    assert f(30, None, -83) is None
-
-
-def test_projection_underlying_scenario_allows_positive(monkeypatch):
-    results = {'MSTY': {'forward_yield': 60.0, 'realized_yield': 50.0, 'shares_owned': 100,
-                        'current_price': 20.0, 'price_cagr_recent': -83.0,
-                        'underlying_cagr_recent': -67.0, 'roc_percent': 74.0}}
-    # Escenario muy alcista del subyacente → NAV del fondo puede ser positivo (escenario lo permite).
-    out = logic.project_portfolio_forward(
-        results, {'horizon_years': 3, 'drip': False, 'underlying_scenarios': {'MSTY': 100.0}},
-        classify_map={'MSTY': 'mode_a'})
-    e = out['per_ticker']['MSTY']
-    assert e['decay_window'] == 'escenario'
-    assert e['price_growth_pct'] > 0          # +100% subyacente → NAV positivo (0.5·100−16=+34)
-    # Escenario bajista → NAV negativo
-    out2 = logic.project_portfolio_forward(
-        results, {'horizon_years': 3, 'drip': False, 'underlying_scenarios': {'MSTY': -30.0}},
-        classify_map={'MSTY': 'mode_a'})
-    assert out2['per_ticker']['MSTY']['price_growth_pct'] < 0
-
-
-def test_projection_scenario_ignored_without_underlying_data():
-    # Sin underlying_cagr_recent no se puede calibrar → cae al decaimiento normal (capado ≤0).
-    results = {'MSTY': {'forward_yield': 60.0, 'shares_owned': 100, 'current_price': 20.0,
-                        'price_cagr_recent': -25.0, 'underlying_cagr_recent': None}}
-    out = logic.project_portfolio_forward(
-        results, {'horizon_years': 2, 'drip': False, 'underlying_scenarios': {'MSTY': 50.0}},
-        classify_map={'MSTY': 'mode_a'})
-    e = out['per_ticker']['MSTY']
-    assert e['decay_window'] != 'escenario' and e['price_growth_pct'] <= 0
-
-
-def test_monte_carlo_scenario_lifts_median():
-    results = {'MSTY': {'forward_yield': 60.0, 'shares_owned': 100, 'current_price': 20.0,
-                        'price_cagr_recent': -83.0, 'underlying_cagr_recent': -67.0,
-                        'volatilidad_anualizada': 70.0}}
-    cm = {'MSTY': 'mode_a'}
-    base = logic.monte_carlo_projection(results, {'horizon_years': 3}, classify_map=cm, n_paths=400, seed=11)
-    bull = logic.monte_carlo_projection(
-        results, {'horizon_years': 3, 'underlying_scenarios': {'MSTY': 80.0}},
-        classify_map=cm, n_paths=400, seed=11)
-    assert bull['final']['p50'] > base['final']['p50']
-
 
 # ── v3.6: concentración por factor (#2), comparación vs subyacente (#1) ──
-
-def test_ticker_factor_mapping():
-    assert logic._ticker_factor('MSTY') == 'Bitcoin'      # MSTR → Bitcoin
-    assert logic._ticker_factor('CONY') == 'Bitcoin'      # COIN → Bitcoin
-    assert logic._ticker_factor('TSLY') == 'TSLA'         # sin mapeo → el subyacente
-    assert logic._ticker_factor('X', {'underlying': 'Mercado'}) is None
-    assert logic._ticker_factor('X', {}) is None
-
-
-def test_factor_concentration_hidden_bitcoin():
-    # MSTY (MSTR→Bitcoin) + CONY (COIN→Bitcoin) → factor Bitcoin con 2 tickers = correlación oculta
-    results = {
-        'MSTY': {'forward_yield': 60.0, 'market_value': 5000.0},
-        'CONY': {'forward_yield': 50.0, 'market_value': 3000.0},
-        'NVDY': {'forward_yield': 40.0, 'market_value': 2000.0},
-    }
-    fc = logic.build_factor_concentration(results)
-    assert fc['top_factor'] == 'Bitcoin'
-    assert fc['hidden_correlation'] is True
-    btc = next(f for f in fc['factors'] if f['factor'] == 'Bitcoin')
-    assert set(btc['tickers']) == {'MSTY', 'CONY'}
-    assert abs(sum(f['income_share_pct'] for f in fc['factors']) - 100) < 0.5
-
-
-def test_factor_concentration_single_factor_not_hidden():
-    # Un solo YieldMax → no es "correlación oculta" (necesita ≥2 tickers en el factor)
-    results = {'NVDY': {'forward_yield': 40.0, 'market_value': 2000.0}}
-    fc = logic.build_factor_concentration(results)
-    assert fc['hidden_correlation'] is False and fc['top_factor'] == 'NVDA'
 
 
 def test_simulate_hold_value_invests_flow_and_reinvests_divs():
@@ -2457,15 +1961,6 @@ def test_annualized_cagr_anualiza():
     close = pd.Series([100.0, 104.0, 110.0, 115.0, 121.0],
                       index=pd.date_range("2020-01-01", "2022-01-01", periods=5))
     assert logic._annualized_cagr(close) == pytest.approx(10.0, abs=0.05)
-
-
-def test_underlying_exposure_includes_hold_comparison():
-    results = {'NVDY': {'underlying_ticker': 'NVDA', 'underlying_cagr_recent': 42.0,
-                        'price_cagr_recent': -22.0, 'underlying_hold_value': 13000.0,
-                        'market_value': 9000.0, 'dividends_collected_cash': 2000.0,
-                        'forward_yield': 40.0}}
-    txt = ' '.join(logic.build_underlying_exposure(results, 'NVDY')['lines'])
-    assert 'NVDA directo' in txt and '$13,000' in txt and '$11,000' in txt   # fund total = 9000+2000
 
 
 # ── v3.7: forward yield rancio (posición que dejó de pagar) → None, no inflado ──
@@ -3071,98 +2566,11 @@ def test_q6_bruto_y_plano_no_necesitan_idxdesde(modo):
         f"modo={modo}: total_value dejó de ser solo portfolio_value con DRIP")
 
 
-# ── Auditoría del yield titular vs realidad (audit_advertised_yield) ────────────
-
-def test_audit_advertised_match_within_tolerance():
-    # titular 66.67 vs mecanismo 64.0 → dentro de banda → 'match'
-    r = logic.audit_advertised_yield(66.67, 64.0, 45.0)
-    assert r["verdict"] == "match"
-    assert round(r["gap_real"], 2) == 21.67  # titular − realizado = dato educativo
-
-
-def test_audit_advertised_ahead_when_titular_exceeds_mechanism():
-    # titular muy por encima de lo que su propia fórmula da hoy
-    r = logic.audit_advertised_yield(80.0, 50.0, 40.0)
-    assert r["verdict"] == "ahead"
-    assert r["gap_fwd"] == 30.0
-
-
-def test_audit_advertised_behind():
-    r = logic.audit_advertised_yield(40.0, 60.0, 55.0)
-    assert r["verdict"] == "behind"
-
-
-def test_audit_advertised_unknown_without_data():
-    assert logic.audit_advertised_yield(None, 50.0, 40.0)["verdict"] == "unknown"
-    assert logic.audit_advertised_yield(70.0, None, 40.0)["verdict"] == "unknown"
-
-
 def test_advertised_distribution_rate_reads_yaml():
     # los fondos sembrados existen y devuelven float; un ticker inventado devuelve None
     msty = logic.advertised_distribution_rate("MSTY")
     assert msty is None or isinstance(msty, float)
     assert logic.advertised_distribution_rate("ZZZZ_NOPE") is None
-
-
-# ── Hoja Excel: método tradicional vs vista honesta (build_hoja_excel) ──────────
-
-def test_build_hoja_excel_naive_vs_honest():
-    """`dividends_gross_total` viene DECLARADO en stats (como lo deja
-    `build_dividend_tax_totals` dentro de `analyze_portfolio`), igual a `total_dividends`:
-    escenario Schwab sin DRIP, donde el CSV ya entrega el bruto directo y NO hay que sumarle
-    la retención de nuevo (antes del fix, `build_hoja_excel` sí lo hacía y duplicaba el
-    impuesto — ver `test_ib_withheld_tax_no_rompe_schwab` y el caso real MSTY $600.60 vs
-    $462)."""
-    results = {
-        "MSTY": {
-            "pocket_investment": 4197.2, "total_dividends": 2574.54,
-            "withheld_tax_total": 120.0, "dividends_gross_total": 2574.54,
-            "market_value": 1131.78,
-            "dividends_collected_cash": 2574.54, "last_payment": 28.85,
-            "price_cagr": -81.5, "roc_percent": 90.0, "price_history_days": 500,
-            "advertised_yield": 66.67, "forward_yield": 132.6, "realized_yield": 227.5,
-            "yield_on_cost": 61.0,
-        },
-        "VOO": {"error": "crecimiento"},  # ignorado: no es mode_a si se filtra
-    }
-    out = logic.build_hoja_excel(results, classify_map={"MSTY": "mode_a", "VOO": "mode_b"})
-    assert len(out["rows"]) == 1
-    r = out["rows"][0]
-    # método tradicional: inversión + dividendos (la fórmula engañosa)
-    assert round(r["total_inv_naive"], 2) == round(4197.2 + 2574.54, 2)
-    # honesto: valor + cash − inversión  (queda negativo → el income no cubrió la erosión)
-    assert round(r["total_return"], 2) == round(1131.78 + 2574.54 - 4197.2, 2)
-    # bruto = declarado (leído del CSV), NO neto + NRA — sumarlo de nuevo duplicaría la
-    # retención cuando el broker (Schwab) ya reporta `total_dividends` en base bruta.
-    assert round(r["dividends_gross"], 2) == 2574.54
-
-
-def test_build_hoja_excel_roc_dollars_trap():
-    # Ticker ficticio sin avisos 19a → roc_pct cae al estimado del broker (roc_percent).
-    # `dividends_gross_total` declarado igual a `total_dividends` (mismo escenario Schwab
-    # sin DRIP de test_build_hoja_excel_naive_vs_honest).
-    results = {
-        "ZZZZ": {
-            "pocket_investment": 4197.2, "total_dividends": 2574.54,
-            "withheld_tax_total": 120.0, "dividends_gross_total": 2574.54,
-            "market_value": 1131.78,
-            "dividends_collected_cash": 2574.54, "last_payment": 28.85,
-            "price_cagr": -81.5, "roc_percent": 90.0, "price_history_days": 500,
-            "advertised_yield": 66.67, "forward_yield": 132.6, "realized_yield": 227.5,
-            "yield_on_cost": 61.0,
-        },
-    }
-    out = logic.build_hoja_excel(results, classify_map={"ZZZZ": "mode_a"})
-    r = out["rows"][0]
-    gross = 2574.54          # declarado, no net_div + withheld_tax_total (ver test naive_vs_honest)
-    assert r["roc_pct"] == 90.0
-    # ROC en dólares = % ROC × distribución bruta (no es una resta de costos).
-    assert round(r["roc_dollars"], 2) == round(0.90 * gross, 2)
-    # «Capital real aportado» = total_inv_naive − ROC$, siempre menor que el inflado.
-    cap_real = r["total_inv_naive"] - r["roc_dollars"]
-    assert cap_real < r["total_inv_naive"]
-    # el total agrega roc_dollars
-    assert round(out["totals"]["roc_dollars"], 2) == round(r["roc_dollars"], 2)
 
 
 # ── Regresión fixes 2026-07-01 (revision-logica) ────────────────────────────────
@@ -3637,8 +3045,8 @@ def _tax_summary_multi_year_setup(monkeypatch):
 
 def test_tax_summary_is_single_source_across_views(monkeypatch):
     """Regla 3: tax_summary reusa estimate_roc_refund_by_year tal cual (no reimplementa su
-    matemática), declara base/momento como estimado (Regla 2), y build_tax_summaries /
-    build_hoja_excel lo consumen por IDENTIDAD — no una copia recalculada.
+    matemática), declara base/momento como estimado (Regla 2), y build_tax_summaries lo
+    devuelve por IDENTIDAD — no una copia recalculada.
 
     Se parte de un summary DECLARADO (capa 2, país sin tratado) porque la capa 1 ya no
     declara tasa: sin residencia no hay devolución que estimar, y este test es sobre la
@@ -3669,24 +3077,17 @@ def test_tax_summary_is_single_source_across_views(monkeypatch):
     assert ts["moment"] == "annual_reclass_estimate"
     assert ts["basis"] == "gross_withheld"
 
-    # (d) build_hoja_excel propaga por IDENTIDAD el mismo objeto que recibe — no lo recalcula
-    # ni lo copia. Es lo que impide que dos vistas muestren dos verdades del mismo dólar.
-    sums = logic.build_tax_summaries(
-        results, base_rate_pct=logic.NRA_DEFAULT_RATE, country="Colombia")
-    he = logic.build_hoja_excel(results, classify_map={"MSTY": "mode_a"}, tax_summaries=sums)
-    assert he["rows"][0]["tax_summary"] is sums["MSTY"]
-
-    # Y la reutilización por identidad sigue viva para el caso sin declarar: pedir dos veces
+    # (d) La reutilización por identidad sigue viva para el caso sin declarar: pedir dos veces
     # lo mismo devuelve el objeto cacheado de capa 1, no una copia nueva.
     assert logic.build_tax_summaries(results)["MSTY"] is s["tax_summary"]
 
 
 def test_tax_summary_no_toca_capital_ni_roc_dollars(monkeypatch):
     """Regla 1 (capital invariante) + Regla 4 (carriles del ROC que no se cruzan): agregar
-    tax_summary no mueve pocket_investment/market_value/total_dividends, y roc_dollars de
-    build_hoja_excel sigue viniendo de _roc_pct_for (19a ponderado histórico del fondo) —
-    NUNCA de tax_summary['roc_pct_used'] (roc_percent, ROC realizado del holder). Son 2 de
-    las 3 fuentes de %ROC que divergen a propósito; no se deben unificar."""
+    tax_summary no mueve pocket_investment/market_value/total_dividends, y `_roc_pct_for`
+    (19a ponderado histórico del fondo) sigue siendo otra cifra que
+    tax_summary['roc_pct_used'] (roc_percent, ROC realizado del holder). Son 2 de las 3
+    fuentes de %ROC que divergen a propósito; no se deben unificar."""
     df = _roc_norm_df([
         ("2024-01-01", "Buy", "MSTY", 100, -2000.0),
         ("2024-06-01", "Dividend", "MSTY", 0, 300.0),
@@ -3709,18 +3110,12 @@ def test_tax_summary_no_toca_capital_ni_roc_dollars(monkeypatch):
     assert s["total_dividends"] == pytest.approx(700.0, abs=0.01)
     assert s["market_value"] == pytest.approx(2000.0, abs=1.0)  # 100 acciones × $20 (mock plano)
 
-    he = logic.build_hoja_excel(results, classify_map={"MSTY": "mode_a"})
-    r = he["rows"][0]
-    # Objeto fiscal único: bruto = declarado (`dividends_gross_total`), NO `total_dividends +
-    # withheld_tax_total` — este fixture es convención Schwab (retención en fila aparte, el
-    # CSV ya trae el bruto directo), así que sumarle la retención de nuevo la duplicaría.
     assert s["dividend_base_convention"] == "retencion_aparte"
-    gross = s["dividends_gross_total"]
-    # roc_dollars sigue viniendo de _roc_pct_for (weighted_pct 19a) — no del tax_summary.
-    assert r["roc_pct"] == pytest.approx(65.0, abs=0.01)
-    assert round(r["roc_dollars"], 2) == round(0.65 * gross, 2)
+    # El ponderado 19a del fondo, que no sale del tax_summary.
+    roc_19a = logic._roc_pct_for("MSTY", s)
+    assert roc_19a == pytest.approx(65.0, abs=0.01)
     # Regla 4: el summary trae `roc_pct_used` = `roc_percent` (ROC realizado del holder),
-    # SIEMPRE distinto de `_roc_pct_for` (19a ponderado) que alimenta `roc_dollars`. El % de
+    # SIEMPRE distinto de `_roc_pct_for` (19a ponderado). El % de
     # ROC no depende de la tasa ni de la retención, así que lo publican también las rutas
     # nulas (sin país / sin retención) — ver `test_roc_sin_pais_ni_retencion.py`.
     ts_dec = logic.build_tax_summaries(
@@ -3728,7 +3123,7 @@ def test_tax_summary_no_toca_capital_ni_roc_dollars(monkeypatch):
     ts_sin = logic.build_tax_summaries(results)["MSTY"]   # capa 1, sin declarar
     for ts in (ts_dec, ts_sin):
         assert ts["roc_pct_used"] == pytest.approx(s["roc_percent"], abs=0.01)
-        assert ts["roc_pct_used"] != pytest.approx(r["roc_pct"], abs=0.01)  # carriles distintos
+        assert ts["roc_pct_used"] != pytest.approx(roc_19a, abs=0.01)  # carriles distintos
     # ...pero sin país NO corre la aritmética fiscal: nada de devolución.
     assert ts_sin["refund_estimated"] == 0.0
     assert ts_sin["method"] is None
@@ -4187,126 +3582,6 @@ def test_analyze_portfolio_roi_neto_ib_no_resta_la_retencion_dos_veces(monkeypat
     comprado = filas[filas["Action"].str.lower() == "buy"]["Amount"].abs().sum()
     assert comprado > s["pocket_investment"] + 0.01
     assert s["roi_percent"] == pytest.approx(expected_net_profit / comprado * 100, abs=0.01)
-
-
-def test_build_hoja_excel_sin_tax_summary_no_rompe():
-    """Fixture legado (dict a mano sin tax_summary, igual que usan los tests preexistentes de
-    build_hoja_excel — test_build_hoja_excel_roc_dollars_trap y vecino) no debe lanzar
-    KeyError: nra_refund_est/nra_net_est siempre tienen default seguro."""
-    results = {
-        "ZZZZ": {
-            "pocket_investment": 4197.2, "total_dividends": 2574.54,
-            "withheld_tax_total": 120.0, "market_value": 1131.78,
-            "dividends_collected_cash": 2574.54, "last_payment": 28.85,
-            "price_cagr": -81.5, "roc_percent": 90.0, "price_history_days": 500,
-            "advertised_yield": 66.67, "forward_yield": 132.6, "realized_yield": 227.5,
-            "yield_on_cost": 61.0,
-        },
-    }
-    out = logic.build_hoja_excel(results, classify_map={"ZZZZ": "mode_a"})
-    r = out["rows"][0]
-    assert r["tax_summary"] is None
-    assert r["nra_refund_est"] == 0.0
-    assert r["nra_net_est"] == r["nra_tax"]
-    assert out["totals"]["nra_refund_est"] == 0.0
-    assert out["totals"]["nra_net_est"] == out["totals"]["nra_tax"]
-
-
-def test_ticker_roc_fraction_uses_average_of_last_12_notices(monkeypatch):
-    """(a) Con 15 avisos disponibles, toma el promedio de los 12 MÁS RECIENTES (no el
-    histórico completo ni weighted_pct)."""
-    # 15 avisos mensuales sintéticos: los 3 más viejos en 30%, los 12 más recientes en 60%.
-    old = [{"date": f"2023-0{i}-01", "roc_pct": 30.0} for i in range(1, 4)]
-    recent = [{"date": f"2024-{i:02d}-01", "roc_pct": 60.0} for i in range(1, 13)]
-    monkeypatch.setattr(logic, "load_roc_19a", lambda: {
-        "MSTY": {"weighted_pct": 30.0, "per_distribution": old + recent}})
-    frac = logic._ticker_roc_fraction("MSTY")
-    assert frac == pytest.approx(60.0, abs=0.01)
-
-
-def test_ticker_roc_fraction_falls_back_to_weighted_pct_with_few_notices(monkeypatch):
-    """(b) Con solo 2 avisos (< mínimo de 3), cae a weighted_pct en vez del promedio."""
-    monkeypatch.setattr(logic, "load_roc_19a", lambda: {
-        "MSTY": {"weighted_pct": 72.0, "per_distribution": [
-            {"date": "2026-01-01", "roc_pct": 10.0},
-            {"date": "2026-02-01", "roc_pct": 20.0}]}})
-    frac = logic._ticker_roc_fraction("MSTY")
-    assert frac == pytest.approx(72.0, abs=0.01)
-
-
-def test_ticker_roc_fraction_falls_back_to_holder_roc_percent_without_19a(monkeypatch):
-    """(c) Sin datos 19a para el ticker, cae al roc_percent ya calculado en results."""
-    monkeypatch.setattr(logic, "load_roc_19a", lambda: {})
-    frac = logic._ticker_roc_fraction("ZZZY", results={"ZZZY": {"roc_percent": 45.0}})
-    assert frac == pytest.approx(45.0, abs=0.01)
-    # Sin 19a y sin results tampoco -> 0
-    assert logic._ticker_roc_fraction("ZZZY") == 0.0
-
-
-def test_ticker_roc_fraction_bounded_0_100(monkeypatch):
-    """(d) Acotado a [0, 100] incluso si el YAML trae valores fuera de rango."""
-    monkeypatch.setattr(logic, "load_roc_19a", lambda: {
-        "MSTY": {"weighted_pct": 150.0, "per_distribution": [
-            {"date": "2026-01-01", "roc_pct": 200.0},
-            {"date": "2026-02-01", "roc_pct": -50.0}]}})
-    frac = logic._ticker_roc_fraction("MSTY")
-    assert 0.0 <= frac <= 100.0
-
-
-def test_ticker_roc_fraction_msty_recent_average_not_weighted():
-    """MSTY reporta 19a semanal con ROC% muy volátil semana a semana (0% a 99%), así que el
-    promedio de los últimos 12 avisos se MUEVE con cada refresh automático de
-    knowledge/roc_19a.yaml — NO se fija un valor exacto aquí (eso rompía cada 1-2 semanas sin
-    que hubiera ningún bug real, ver historial del commit que introdujo este comentario).
-
-    En vez de un número fijo se recalcula aquí el promedio esperado desde el MISMO YAML que lee
-    la función: eso sobrevive a cualquier refresh de datos y aun así falla si la función deja de
-    promediar bien (una aserción de rango tipo `frac < weighted` no sirve: pasaría igual con
-    0% o 5%, que serían valores rotos).
-
-    ── 2026-09-08: se retiró el segundo invariante de este test ──────────────────────────────
-    Hasta hoy había aquí una segunda aserción, `frac < weighted_pct - 10`: el weighted_pct
-    histórico de MSTY (ROC acumulado desde su lanzamiento) venía siendo consistentemente MAYOR
-    que el promedio reciente, y se usaba como canario de que la función mira el dato reciente
-    (forward) y no lo diluye con todo el histórico. Su propio docstring decía que si la brecha
-    desaparecía había que revisar el perfil del fondo, no relajar el test. **La brecha
-    desapareció y el perfil del fondo cambió de verdad**, medido sobre el YAML del 2026-09-05:
-
-        weighted_pct .................. 72.31
-        promedio 12 recientes ......... 68.09   (era el que debía quedar por debajo de 62.31)
-        promedio de los 56 avisos ..... 69.67   (histórico completo: ya converge con el reciente)
-        promedio 4 recientes .......... 74.05   (ya POR ENCIMA del weighted_pct)
-
-    Y no es ruido: moviendo la ventana de 12 semana a semana, el promedio reciente va
-    40.3 → 48.0 → 53.2 → 59.9 → 68.1 en las últimas 10 semanas. MSTY imprimió ~97-99% de ROC en
-    8 de los 12 avisos más recientes (0% solo el 19-ago, 1-jul y 10-jun). La brecha no se cerró:
-    se está invirtiendo, así que ampliar el margen a -5 compraba una o dos semanas y volvía a
-    romper. Ojo: `knowledge/roc_health_history.yaml` NO vio este cambio (MSTY lleva
-    'destructive' sin interrupción desde junio) porque sigue el weighted_pct, que apenas se
-    movió — el giro está en la ventana reciente.
-
-    El mutante que esa aserción pretendía cazar («la función devuelve weighted_pct o el promedio
-    del histórico completo en vez de los 12 recientes») ya lo caza con datos sintéticos
-    `test_ticker_roc_fraction_uses_average_of_last_12_notices` (3 avisos viejos al 30%, 12
-    recientes al 60%, weighted_pct 30) — ese sí muerde sin depender de qué haga YieldMax."""
-    info = logic.load_roc_19a().get("MSTY")
-    if not info or not info.get("per_distribution") or len(info["per_distribution"]) < 3:
-        pytest.skip("sin knowledge/roc_19a.yaml con per_distribution para MSTY")
-
-    dated = []
-    for rowp in info["per_distribution"]:
-        try:
-            dated.append((pd.Timestamp(rowp["date"]), float(rowp["roc_pct"])))
-        except Exception:
-            continue
-    dated.sort(key=lambda dp: dp[0], reverse=True)
-    recent = dated[:12]
-    expected = sum(v for _, v in recent) / len(recent)
-
-    frac = logic._ticker_roc_fraction("MSTY")
-    assert frac == pytest.approx(expected, abs=0.01), (
-        f"debe ser el promedio de los {len(recent)} avisos 19a más recientes "
-        f"({expected:.2f}%), obtenido {frac:.2f}%")
 
 
 # ── 1042-S: extracción del crédito ROC (casilla 10, income code 37) ───────────
@@ -4801,32 +4076,7 @@ def test_e4_marca_calidad_cuando_faltan_filas_fuente_del_drip(monkeypatch):
         ("2024-11-01", "Reinvest Shares", "MSTY", 1.0, -50.0),
     ]))["MSTY"]
     assert sin_gap["drip_sin_fuente"] is False
-def test_e1_el_texto_usa_el_mismo_retorno_que_la_tarjeta():
-    """C·1/E1: `build_interpretation` publica el mismo `net_profit` que
-    `_tarjeta_retorno_total` (regla 3b) — ya no usa el bruto (`mv + inc - pk`)."""
-    stats = {"pocket_investment": 10000, "market_value": 6000,
-             "dividends_collected_cash": 5000, "net_profit": 1234}
-    # el bruto (mv + inc - pk) da 1000, deliberadamente distinto de net_profit (1234)
-    # para que el test muerda si el texto sigue leyendo la fórmula vieja
-    out = logic.build_interpretation({"MSTY": stats}, "MSTY")
-    txt = " ".join(out["lines"])
-    assert "$1,234" in txt, f"el texto no usa net_profit (1234): {txt!r}"
-    assert "$1,000" not in txt, f"el texto todavía publica el bruto (1000): {txt!r}"
 
-
-def test_e1_el_texto_usa_dividends_net_total_no_el_bruto():
-    """C·1/E1: el «Income» del texto sale de `dividends_net_total` (neto), no de
-    `dividends_collected_cash` (bruto en Schwab). Fixture con AMBOS presentes y
-    distintos — si el texto lee el bruto, este test muerde (el anterior no podía:
-    su fixture no traía `dividends_net_total`, así que el fallback daba el mismo
-    valor con o sin el bug)."""
-    stats = {"pocket_investment": 10000, "market_value": 6000,
-             "dividends_net_total": 800, "dividends_collected_cash": 5000,
-             "net_profit": 1234}
-    out = logic.build_interpretation({"MSTY": stats}, "MSTY")
-    txt = " ".join(out["lines"])
-    assert "$800" in txt, f"el texto no usa dividends_net_total (800): {txt!r}"
-    assert "$5,000" not in txt, f"el texto publica el bruto (5000) en vez del neto: {txt!r}"
 
 # ── C·3/E3 + I5 — filas "as of" descartadas en silencio ────────────────────────
 

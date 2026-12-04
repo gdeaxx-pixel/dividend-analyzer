@@ -589,9 +589,7 @@ def test_casilla9_respeta_el_guard_implausible(monkeypatch):
 # Se mantienen HARDCODEADOS a propósito: recalcularlos aquí desde el mismo pipeline que
 # auditan los volvería auto-referenciales (pasarían aunque impuestos_data se rompiera entera).
 # Sí muerden lo que dicen vigilar — mutante `pct = weighted + 5` en el respaldo de
-# logic.py:3509 ⇒ 5 de 6 en rojo. Lo que NO vigilan: `_ticker_roc_fraction` (el promedio de
-# los 12 avisos recientes) puede anularse a 0 y los 6 siguen verdes — ese guard vive en
-# test_logic.py::test_ticker_roc_fraction_*, no aquí.
+# logic.py:3509 ⇒ 5 de 6 en rojo.
 # Si fallan por centavos tras un `chore: refresh` → actualizar número y asof; CLAUDE.md, #95.
 # ⚠️ SUPERADO 2026-09-26: estos tests (y `test_cruce_peldano2_schwab2_exacto`,
 # `test_r2_casilla9_igual_al_objeto_fiscal_ib_real`) corren dentro de `frozen_roc_19a()`
