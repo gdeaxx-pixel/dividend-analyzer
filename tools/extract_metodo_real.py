@@ -174,10 +174,13 @@ SCRIPT = """(function initMatriz2() {
       var conVentas = DATA.matriz.filter(function (r) { return r.ventas > 0.005; });
       if (conVentas.length) {
         var nv = document.getElementById("m2Ventas");
-        nv.textContent = "Con ventas: " + conVentas.map(function (r) { return r.t; }).join(", ") +
-          ". En " + (conVentas.length === 1 ? "ese fondo" : "esos fondos") + " la columna Inversión es lo que queda puesto " +
-          "después de lo que devolvieron las ventas. El payback y el retorno de todo el portafolio se miden sobre lo comprado: " +
-          fmtMoney(DATA.tot.comprado) + " en total, de los que las ventas ya devolvieron " + fmtMoney(DATA.tot.ventas) + ".";
+        var uno = conVentas.length === 1;
+        nv.textContent = "Con ventas: " +
+          conVentas.map(function (r) { return r.t + " (compró " + fmtMoney(r.comprado) + ")"; }).join(", ") +
+          ". En " + (uno ? "ese fondo" : "esos fondos") + " la columna Inversión es lo que queda puesto después de lo que " +
+          "devolvieron las ventas. El payback, el retorno y el verde de Dividendos se miden sobre lo que " +
+          (uno ? "compró" : "compraron") + ", no sobre esa columna. En el total del portafolio: " +
+          fmtMoney(DATA.tot.comprado) + " comprados, de los que las ventas ya devolvieron " + fmtMoney(DATA.tot.ventas) + ".";
         nv.hidden = false;
       }
     })();

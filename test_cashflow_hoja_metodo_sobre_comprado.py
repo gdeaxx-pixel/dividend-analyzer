@@ -159,9 +159,8 @@ def test_el_payback_neto_tambien_va_sobre_lo_comprado(monkeypatch):
     """Con país declarado y sin retención en el archivo, el neto es el bruto."""
     res, df = _cartera(monkeypatch, CON_VENTA)
     d = metodo_real_data(res, df, 30.0, "MX")
-    assert _fila(d["ratios"], "VTI")["pbn"] == pytest.approx(
-        (1200.0 - d["nra"]["divBruto"] + d["nra"]["netoDeclarado"]) / 2500.0, abs=1e-4)
-    assert d["ratiosTot"]["pbn"] == pytest.approx(d["nra"]["netoDeclarado"] / 3500.0, abs=1e-4)
+    assert _fila(d["ratios"], "VTI")["pbn"] == pytest.approx(1200.0 / 2500.0, abs=1e-4)
+    assert d["ratiosTot"]["pbn"] == pytest.approx(1200.0 / 3500.0, abs=1e-4)
 
 
 def test_sin_ventas_el_metodo_da_lo_mismo_por_las_dos_bases(monkeypatch):
@@ -253,7 +252,8 @@ def test_el_recorrido_sin_ventas_queda_como_estaba(monkeypatch):
 
 _HOJA = """() => {
   const t = id => document.getElementById(id);
-  return {real: t('heRetornoB').textContent, aparente: t('heRetornoA').textContent,
+  return {conclusion: t('heCompareNaive').textContent,
+          real: t('heRetornoB').textContent, aparente: t('heRetornoA').textContent,
           inversion: t('heInversion').textContent,
           nota: t('heVentas').hidden ? null : t('heVentas').textContent};
 }"""
@@ -274,6 +274,28 @@ def test_la_hoja_sin_ventas_no_lleva_nota(monkeypatch):
     res, df = _cartera(monkeypatch, CON_VENTA)
     v = _leer(_pagina("hoja.html", hoja_data(res["SCHD"], "SCHD", df)), _HOJA)
     assert "+50.0%" in v["real"] and v["nota"] is None
+    assert "solo $1,000.00 salieron de tu bolsillo" in v["conclusion"]
+
+
+def test_la_hoja_con_ventas_no_dice_que_solo_eso_salio_del_bolsillo(monkeypatch):
+    res, df = _cartera(monkeypatch, CON_VENTA)
+    v = _leer(_pagina("hoja.html", hoja_data(res["VTI"], "VTI", df)), _HOJA)
+    assert "solo $1,000.00 quedan puestos de tu bolsillo" in v["conclusion"]
+
+
+@pytest.mark.parametrize("plantilla", ["cashflow.html", "hoja.html"])
+def test_unos_datos_sin_lo_comprado_se_pintan_sobre_lo_que_pusiste(monkeypatch, plantilla):
+    """Datos guardados antes de este cambio: sin `COMPRADO` ni `VENTAS` la pantalla divide
+    por el bolsillo y no pone nota, en vez de pintar NaN."""
+    res, df = _cartera(monkeypatch, CON_VENTA)
+    datos = {k: v for k, v in hoja_data(res["VTI"], "VTI", df).items()
+             if k not in ("COMPRADO", "VENTAS")}
+    if plantilla == "cashflow.html":
+        v = _leer(_pagina(plantilla, datos, PASO=FINAL), _CASHFLOW)
+        assert "+170.0%" in v["pct"] and v["nota"] is None and v["rotulo"].upper() == "PUSISTE"
+    else:
+        v = _leer(_pagina(plantilla, datos), _HOJA)
+        assert "+170.0%" in v["real"] and v["nota"] is None
 
 
 _METODO = """() => {
@@ -282,8 +304,11 @@ _METODO = """() => {
   const nota = document.getElementById('m2Ventas');
   const pb = [...document.querySelectorAll('#m2PaybackGrid > div')];
   const j = pb.findIndex(c => c.innerText.trim().startsWith('VTI'));
+  const k = pb.findIndex(c => c.innerText.trim() === 'TOTAL');
   return {inversion: celdas[i + 2].innerText, dividendosEnVerde: celdas[i + 3].classList.contains('he-cash'),
           payback: pb[j + 1].innerText, retorno: pb[j + 3].innerText,
+          paybackTotal: pb[k + 1].innerText, retornoTotal: pb[k + 3].innerText,
+          escalera: [...document.querySelectorAll('.tm-step')].map(e => e.innerText).join(' | '),
           nota: nota.hidden ? null : nota.innerText};
 }"""
 
@@ -295,10 +320,31 @@ def test_el_metodo_pinta_los_ratios_sobre_lo_comprado_y_lo_dice(monkeypatch):
     assert v["payback"].startswith("0.48"), "1.200 sobre 2.500"
     assert "68.0%" in v["retorno"]
     assert not v["dividendosEnVerde"], "1.200 cobrados no cubren los 2.500 comprados"
-    assert v["nota"] == ("Con ventas: VTI. En ese fondo la columna Inversión es lo que queda puesto "
-                         "después de lo que devolvieron las ventas. El payback y el retorno de todo "
-                         "el portafolio se miden sobre lo comprado: $3,500.00 en total, de los que "
-                         "las ventas ya devolvieron $1,500.00.")
+    assert v["nota"] == ("Con ventas: VTI (compró $2,500.00). En ese fondo la columna Inversión es lo "
+                         "que queda puesto después de lo que devolvieron las ventas. El payback, el "
+                         "retorno y el verde de Dividendos se miden sobre lo que compró, no sobre esa "
+                         "columna. En el total del portafolio: $3,500.00 comprados, de los que las "
+                         "ventas ya devolvieron $1,500.00.")
+    assert v["paybackTotal"].startswith("0.34"), "1.200 sobre 3.500"
+    assert "62.9%" in v["retornoTotal"], "2.200 sobre 3.500"
+    assert "34.3%" in v["escalera"] and "62.9%" in v["escalera"]
+
+
+def test_el_metodo_con_dos_fondos_con_ventas_los_nombra_y_el_verde_sigue_lo_comprado(monkeypatch):
+    """SCHD cobra 1.000 de dividendos sobre 1.000 comprados y vende 5 a 150: cubre lo
+    comprado, así que va en verde. VTI (1.200 sobre 2.500) no."""
+    filas = CON_VENTA + [
+        dict(Ticker="SCHD", Date="2024-06-03", Action="Dividend", Quantity=0, Amount=1000.0),
+        dict(Ticker="SCHD", Date="2024-09-03", Action="Sell", Quantity=5, Amount=750.0)]
+    res, df = _cartera(monkeypatch, filas)
+    js = _METODO.replace("'VTI'", "'SCHD'")
+    v = _leer(_pagina("metodo_real.html", metodo_real_data(res, df, logic.RATE_UNDECLARED)), js)
+    assert v["inversion"] == "$250.00" and v["dividendosEnVerde"]
+    assert v["payback"].startswith("1.00")
+    assert v["nota"].startswith("Con ventas: SCHD (compró $1,000.00), VTI (compró $2,500.00). En esos "
+                                "fondos la columna Inversión")
+    assert "se miden sobre lo que compraron, no sobre esa columna" in v["nota"]
+    assert v["nota"].endswith("$3,500.00 comprados, de los que las ventas ya devolvieron $2,250.00.")
 
 
 def test_el_metodo_sin_ventas_no_lleva_nota(monkeypatch):

@@ -1307,7 +1307,7 @@
     var naiveCls = APARENTE >= 0 ? "up" : "dn";
     setHtml("heCompareNaive",
       'Tu hoja dice que ' + naiveVerbo + ' <b class="' + naiveCls + '">' + money(APARENTE) + '</b>. Pero de los ' + money(TOTALINV) +
-      ' que llama «total invertido», solo <b>' + money(POCKET) + '</b> salieron de tu bolsillo: ' +
+      ' que llama «total invertido», solo <b>' + money(POCKET) + '</b> ' + (HAY_VENTAS ? 'quedan puestos' : 'salieron') + ' de tu bolsillo: ' +
       'los otros ' + money(NETO) + ' son retorno que el fondo te devolvió, no capital que pusiste. ' +
       'Enciende <b>«Corregir la hoja»</b> para ver qué más le falta.');
     var honestVerbo = RESULTADO >= 0 ? "la ganancia real es" : "la pérdida real es";
@@ -1322,7 +1322,9 @@
     // tooltips por encabezado — mismo patrón que el waterfall (showTip global en mouseenter/mousemove)
     var HE_TIP = {
       lectura: "Dos lecturas de la <b>misma</b> posición y los <b>mismos</b> pagos: arriba la de tu hoja de cálculo, abajo la corregida. Lee cada columna hacia abajo para ver dónde cambia el número — y dónde no.",
-      inversion: "Lo que pusiste de tu <b>bolsillo</b> (costo base): el capital real que aportaste, sin contar dividendos.",
+      inversion: HAY_VENTAS
+        ? "Lo que queda puesto de tu <b>bolsillo</b>: lo que compraste menos lo que ya te devolvieron tus ventas, sin contar dividendos."
+        : "Lo que pusiste de tu <b>bolsillo</b> (costo base): el capital real que aportaste, sin contar dividendos.",
       netos: "Los dividendos que de verdad entraron a tu cuenta, <b>ya descontado</b> el impuesto NRA. Incluye lo reinvertido (DRIP) y el efectivo.",
       bruto: "El dividendo <b>bruto</b>: lo que el fondo declaró, <b>antes</b> de la retención de impuesto a extranjeros.",
       // La tasa se rotula con el perfil declarado, no con un literal: esta columna muestra
