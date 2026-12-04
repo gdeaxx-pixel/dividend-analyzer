@@ -382,6 +382,14 @@ def run_backtest(
                                initial_capital=cap, daily=empty)
 
     history = history.sort_index()
+    # Una compra ocurre el primer día con cierre: con un hueco al inicio el precio era NaN,
+    # se compraban 0 acciones y toda la corrida valía cero. Una posición que ya existía sí
+    # conserva esos días: lo que cobre en ellos es dinero de la cuenta.
+    if initial_shares is None:
+        _con_cierre = pd.to_numeric(history["Close"], errors="coerce")
+        _con_cierre = _con_cierre[_con_cierre > 0]
+        if not _con_cierre.empty:
+            history = history.loc[_con_cierre.index[0]:]
     first_price = float(history["Close"].iloc[0])
     preexistente = initial_shares is not None
     if initial_shares is None:

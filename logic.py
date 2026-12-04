@@ -2189,7 +2189,13 @@ def _analyze_portfolio_sin_cache(df: pd.DataFrame, version: str = "1.2.1", ib_co
         shares_sold   = total_shares_sold
         cagr = None
         try:
-            years_held = max((ticker_df['Date'].max() - ticker_df['Date'].min()).days / 365.25, 0.01)
+            # Con la posición abierta los años corren hasta el día de la valoración, no
+            # hasta la última fila del archivo: un archivo de dos meses anualizaba a seis
+            # veces lo que valía la posición un año después.
+            _fin = ticker_df['Date'].max()
+            if market_value > 0:
+                _fin = max(_fin, fecha_valoracion)
+            years_held = max((_fin - ticker_df['Date'].min()).days / 365.25, 0.01)
             # Lo cobrado por ventas cuenta junto a lo que queda, sobre todo lo comprado.
             _cobrado_por_ventas = max(capital_comprado - pocket_investment, 0.0)
             if capital_comprado > 0 and market_value + _cobrado_por_ventas > 0:
@@ -2842,6 +2848,16 @@ def parse_ibkr_csv(raw_bytes: bytes) -> pd.DataFrame:
 
         if tx_header and tx_rows:
             tx_df = pd.DataFrame(tx_rows, columns=tx_header)
+            # Los importes de este export van en la moneda base de la cuenta. Si no es el
+            # dólar, ninguna fila se puede contar como dólares.
+            _, _resumen = _ibkr_reader('Summary')
+            _base = next((str(f[1]).strip().upper() for f in _resumen
+                          if len(f) >= 2 and str(f[0]).strip().lower()
+                          in ('divisa base', 'base currency')), '')
+            if re.fullmatch(r'[A-Z]{3}', _base) and _base != 'USD':
+                otra_moneda[_base] = otra_moneda.get(_base, 0) + len(tx_df)
+                return _con_aviso(pd.DataFrame(
+                    columns=['Date', 'Action', 'Ticker', 'Quantity', 'Price', 'Amount']))
 
             action_map = {
                 'Dividend':              'Dividend',
@@ -2905,7 +2921,7 @@ def parse_ibkr_csv(raw_bytes: bytes) -> pd.DataFrame:
 
             if result_rows:
                 frames.append(pd.DataFrame(result_rows))
-                return pd.concat(frames, ignore_index=True)
+                return _con_aviso(pd.concat(frames, ignore_index=True))
     except Exception as e:
         print(f"IBKR Transaction History parse error: {e}")
 
@@ -3736,7 +3752,8 @@ def assess_ticker_quality(results: dict, ticker: str) -> dict:
     'reconciled' = costo/acciones tomados de la captura del broker (cabecera confiable; timeline parcial).
     'unreliable' = el costo base esta incompleto y NO se reconcilio -> no confiar en metricas de costo;
     o salieron acciones por transferencia sin valor en el archivo -> el resultado no se puede medir.
-    'partial' = cobertura baja del CSV pero costo coherente. 'ok' = confiable.
+    'ok' = confiable. ('partial' ya no se emite: la cobertura baja por sí sola no es
+    evidencia de nada y sus otras señales ya dejan el ticker en 'unreliable'.)
     """
     s = results.get(ticker, {}) or {}
     flags = []
@@ -3775,12 +3792,6 @@ def assess_ticker_quality(results: dict, ticker: str) -> dict:
         flags.append('low_coverage')
 
     cost_broken = {'sells_exceed_buys', 'value_without_cost', 'no_cost_recorded'} & set(flags)
-    # csv_coverage_pct mide la vida del FONDO, no de la posición: un fondo viejo con la posición
-    # abierta hace poco pero documentada al 100% marca % bajo aunque el historial esté completo.
-    # Por eso 'low_coverage' solo degrada a 'partial' si además hay una señal real de historial
-    # truncado (history_incomplete / value_without_cost); por sí solo no es evidencia de nada.
-    low_cov_meaningful = 'low_coverage' in flags and (
-        s.get('history_incomplete') or 'value_without_cost' in flags)
     if cost_broken:
         level = 'unreliable'
         reason = ("El historial de compras de este ticker en el CSV esta incompleto "
@@ -3797,12 +3808,6 @@ def assess_ticker_quality(results: dict, ticker: str) -> dict:
                   "el % cuentan esa salida como si fuera una pérdida.")
         action = (f"No tomes el resultado ni el % de {ticker} como tu ganancia real: la parte "
                   "transferida sigue siendo tuya en la otra cuenta.")
-    elif low_cov_meaningful:
-        level = 'partial'
-        reason = (f"El CSV cubre solo ~{cov:.0f}% de la vida del fondo y además falta parte del "
-                  "historial de la posición; las métricas de largo plazo (CAGR, drawdown) pueden "
-                  "quedar incompletas.")
-        action = f"Si quieres precisión total, exporta {ticker} desde la apertura de la posición."
     else:
         level = 'ok'
         reason = ""

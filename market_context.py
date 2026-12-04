@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 market_context.py
-Snapshot bimensual de ETFs clave — genera nota Markdown en Obsidian.
+Snapshot quincenal de ETFs clave — genera nota Markdown en Obsidian.
 Corre el 1 y el 15 de cada mes via cron.
 """
 
