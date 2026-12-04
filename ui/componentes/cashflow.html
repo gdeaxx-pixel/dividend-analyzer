@@ -214,7 +214,7 @@
   .ghost-line { height: 12px; background: var(--panel-tint); }
   .ghost-line.short { width: 60%; }
 
-  /* ---- step rail (sticky) — 8 pasos de ANCHO IGUAL (flex-basis:0) ---- */
+  /* ---- step rail (sticky) — los pasos, de ANCHO IGUAL (flex-basis:0) ---- */
   .rail { display: flex; gap: 10px; margin: 16px 0 18px; overflow-x: auto; padding: 8px 0 6px; position: sticky; top: 0; background: var(--ground); z-index: 5; }
   .step { flex: 1 1 0; min-width: 80px; display: flex; flex-direction: column; gap: 7px; align-items: center; text-align: center; }
   .step.clickable { cursor: pointer; }
@@ -371,9 +371,9 @@
   .col-cap { position: absolute; top: 100%; left: -2px; right: -2px; padding-top: 12px; text-align: center; }
   .cap-amt { font-family: var(--font-mono); font-size: 13.5px; font-weight: 700; }
   .cap-amt.up { color: var(--drip); } .cap-amt.dn { color: var(--loss); } .cap-amt.base { color: var(--ink); } .cap-amt.cashc { color: var(--cash); }
-  /* 2.5em = dos líneas a line-height 1.25. Con 8 columnas angostas unos labels
+  /* 2.5em = dos líneas a line-height 1.25. Con 7 columnas angostas unos labels
      envuelven y otros no; reservar siempre dos líneas alinea el subtítulo y el
-     acumulado de las 8 columnas en la misma horizontal. */
+     acumulado de las 7 columnas en la misma horizontal. */
   .cap-lab { font-family: var(--font-sans); font-size: 11px; color: var(--ink-mut); line-height: 1.25; margin-top: 3px; min-height: 2.5em; }
   /* mismo margin-top que .cap-run: son la misma línea de la fila (subtítulo o
      acumulado, nunca ambos) y deben caer en la misma horizontal. */
@@ -406,7 +406,7 @@
   .sq.q-sl::after { opacity: .5; }
   .sq.q-transito { background: var(--accent-tint); border: 1px solid var(--accent); }
 
-  /* reserva de 3 filas (medido con Chrome headless sobre los 8 pasos reales:
+  /* reserva de 3 filas (medido con Chrome headless sobre los pasos reales:
      1-2 filas = 130px, 3 filas = 155px) — el # de categorías crece de 1 a 3
      según el paso, nunca mueve lo de abajo. */
   .legend { display: flex; flex-direction: column; gap: 14px; min-height: 155px; }
@@ -1173,6 +1173,7 @@
   var COMPRADO = D.COMPRADO > 0 ? D.COMPRADO : POCKET, VENTAS = D.VENTAS > 0 ? D.VENTAS : 0;
   var HAY_VENTAS = VENTAS > 0.005;
   var PUESTO = HAY_VENTAS ? "lo que queda puesto" : "lo que pusiste";
+  var NOTA_PK = HAY_VENTAS ? "Lo que queda puesto" : "Tu capital aportado";
   var CON_BRUTO = POCKET + BRUTO;
   // Efectivo no distributivo (`misc_cash_total`). Fallback a 0 para los datos viejos
   // que no traen la clave: sin él, un `undefined` se propagaría a cada suma.
@@ -1187,10 +1188,11 @@
   }
   var OTROS_LABEL = esc(OTROS_TIPOS.length === 1 ? OTROS_TIPOS[0] : "Otros movimientos");
 
-  // 8 pasos (Salud NAV es ahora su propia sección, no un paso). Mismos nombres que el
+  // 7 pasos (Salud NAV es ahora su propia sección, no un paso). Mismos nombres que el
   // rail nativo (`ui/adapters.py::STEP_LABELS`) y que el `lab` de cada columna (D5, 30-oct).
   var STEP_LABELS = ["Tu bolsillo","Dividendo bruto","Impuesto NRA","Efectivo apartado",
                       "Capital trabajando","Impacto del mercado","Resultado real"];
+  var PASO_FINAL = STEP_LABELS.length - 1;
 
   var PLOT_H = 300, MAXV = PICO, sc = PLOT_H / MAXV;
   var pasoActual = {{PASO}}; // arranca en el estado final ya aprobado; se puede retroceder
@@ -1261,7 +1263,7 @@
   })();
 
   function updateVerdict(step) {
-    var isFinal = step === 7;
+    var isFinal = step === PASO_FINAL;
     var val = isFinal ? CAPITAL_ACTUAL : STEP_VALUES[step];
     var pct = (val - POCKET) / COMPRADO * 100;
     var deltaUsd = val - POCKET;
@@ -1366,13 +1368,13 @@
   })();
   sc = PLOT_H / (TOPE - BASE);
   function yPx(v) { return (Math.max(v, BASE) - BASE) * sc; }
-  var SLOT_COUNT = 8;
+  var SLOT_COUNT = STEP_LABELS.length;
   function newColIndex(step) { return step; }   // 1:1 rail ↔ columna
 
   // ---------- render waterfall ----------
-  // Un solo carril de 8 slots reservados, 1:1 con los 8 pasos del rail. Las
+  // Un solo carril con un slot reservado por paso del rail. Las
   // columnas se llenan de izquierda a derecha; nunca se borran, nunca cambian
-  // de ancho ni de posición entre pasos — el número de slots es fijo (8) desde
+  // de ancho ni de posición entre pasos — el número de slots es fijo desde
   // el primer render. Los slots futuros quedan reservados mostrando en fantasma
   // el nombre del paso que viene (STEP_LABELS). Solo la columna NUEVA se anima;
   // las anteriores quedan "settled" (quietas).
@@ -1430,7 +1432,7 @@
                       '<div class="cap-lab">' + c.lab + "</div>" + subHtml + runHtml;
       col.appendChild(cap);
 
-      if (step === 7 && ci === 7) {
+      if (step === PASO_FINAL && ci === PASO_FINAL) {
         // Antes asumía pérdida siempre: alto = POCKET − CAPITAL_ACTUAL sale negativo
         // (CSS inválido → la franja no se dibujaba) en cuanto CAPITAL_ACTUAL > POCKET,
         // y el rótulo llevaba "−$" cableado incluso cuando el resultado era positivo.
@@ -1447,7 +1449,7 @@
       plot.appendChild(col);
     });
 
-    if (step === 7) {
+    if (step === PASO_FINAL) {
       var cl = document.createElement("div");
       cl.className = "costline";
       cl.style.bottom = yPx(POCKET) + "px";
@@ -1463,16 +1465,8 @@
     }
     fall.appendChild(plot);
 
-    if (step === 7) {
-      document.getElementById("stepNote").innerHTML = RESULTADO >= 0
-        ? ("<b>Resultado real</b> · La franja rayada mide lo que tienes hoy por encima de " +
-           PUESTO + " (la línea roja): eso es lo que el mercado sumó.")
-        : ("<b>Resultado real</b> · La franja rayada mide el hueco entre " + PUESTO + " " +
-           "(la línea roja) y lo que te queda hoy: eso es lo que el mercado se llevó.");
-    } else {
-      var last = cols[lastRealIdx];
-      document.getElementById("stepNote").innerHTML = "<b>" + last.th + "</b> · " + last.td;
-    }
+    var last = cols[lastRealIdx];
+    document.getElementById("stepNote").innerHTML = "<b>" + last.th + "</b> · " + last.td;
 
     renderWaffle(step);
   }
@@ -1534,21 +1528,21 @@
     }
     if (step === 1) {
       return [
-        { n: N_PK, amt: POCKET, cls: "q-anchor", cat: "Tu bolsillo", note: "Tu capital aportado." },
+        { n: N_PK, amt: POCKET, cls: "q-anchor", cat: "Tu bolsillo", note: NOTA_PK + "." },
         { n: N_BR, amt: BRUTO, cls: "q-transito", cat: "Dividendo bruto", note: "Repartido, pero aún sin clasificar entre impuesto, DRIP y efectivo." }
       ];
     }
     if (step === 2) {
       var nTransito = Math.max(0, N_BR - N_IM);
       return [
-        { n: N_PK, amt: POCKET, cls: "q-anchor", cat: "Tu bolsillo", note: "Tu capital aportado." },
+        { n: N_PK, amt: POCKET, cls: "q-anchor", cat: "Tu bolsillo", note: NOTA_PK + "." },
         { n: N_IM, amt: IMPUESTO, cls: "q-sd", cat: "Impuesto NRA", note: "Retenido automáticamente. Sale del sistema — no vuelve." },
         { n: nTransito, amt: BRUTO - IMPUESTO, cls: "q-transito", cat: "Dividendo bruto", note: "Lo que queda del bruto, aún sin repartir entre DRIP y efectivo." }
       ];
     }
     if (step < PASO_MERCADO) {
       return [
-        { n: N_PK, amt: POCKET, cls: "q-anchor", cat: "Tu bolsillo", note: "Tu capital aportado — expuesto al mercado junto con el DRIP." },
+        { n: N_PK, amt: POCKET, cls: "q-anchor", cat: "Tu bolsillo", note: NOTA_PK + " — expuesto al mercado junto con el DRIP." },
         { n: N_DR, amt: DRIP, cls: "q-drip", cat: "DRIP", note: "Dividendos reinvertidos — la misma suerte que tu bolsillo." },
         { n: N_CA, amt: CASH, cls: "q-cash", cat: "Efectivo", note: "Ya cobrado, a salvo del mercado." }
       ].concat(piezaOtros());
@@ -1562,7 +1556,7 @@
     if (MERCADO >= 0) {
       var nSubida = Math.max(0, N_MV - (N_PK + N_DR));
       out = [
-        { n: N_PK, amt: POCKET, cls: "q-anchor", cat: "Tu bolsillo", note: "Tu capital aportado — sigue entero." },
+        { n: N_PK, amt: POCKET, cls: "q-anchor", cat: "Tu bolsillo", note: NOTA_PK + " — sigue entero." },
         { n: N_DR, amt: DRIP, cls: "q-drip", cat: "DRIP", note: "Dividendos reinvertidos — la misma suerte que tu bolsillo." },
         { n: nSubida, amt: MERCADO, cls: "q-gain", cat: "Subida del mercado",
           note: nSubida > 0 ? "Ganancia en papel: aún no cobrada."

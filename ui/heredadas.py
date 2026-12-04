@@ -245,6 +245,12 @@ def _notas_total_cuenta(d: dict) -> str:
         frases.append(
             f"El resultado no cuenta {nombres}: su historial no deja medirlo. "
             "Su valor de hoy sí está en el reparto de abajo.")
+    sin_precios = [html.escape(str(t)) for t in d.get("sin_precios") or ()]
+    if sin_precios:
+        nombres = (sin_precios[0] if len(sin_precios) == 1
+                   else ", ".join(sin_precios[:-1]) + " y " + sin_precios[-1])
+        frases.append(f"No pudimos traer los precios de {nombres}: no está"
+                      f"{'' if len(sin_precios) == 1 else 'n'} en estas cifras.")
     if round(d.get("cobrado_ventas") or 0) > 0:
         frases.append(f"«Tienes hoy» cuenta los {_usd(d['cobrado_ventas'])} que cobraste al vender.")
     if not frases:

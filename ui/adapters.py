@@ -2859,6 +2859,8 @@ def total_cuenta_data(resultados: dict) -> dict | None:
         "pct": (retorno / pusiste * 100) if pusiste > 0 else 0.0,
         "fondos": len(filas),
         "sin_contar": sin_contar,
+        "sin_precios": sorted(t for t, s in resultados.items()
+                              if isinstance(s, dict) and "error" in s and not s.get("skipped")),
         "cobrado_ventas": cobrado_ventas,
         "pusiste_vista": pusiste_r,
         "tienes_hoy_vista": tienes_r,
@@ -2908,6 +2910,8 @@ def portafolios_data(resultados: dict, classify_map: dict) -> dict | None:
             "veredicto": (_veredicto_portafolio(precio, div, tr, inv, costo=costo) if medidos
                           else "El historial de estos fondos no deja medir su resultado."),
             "sin_contar": sin_contar,
+            "ventas": sum(max(_todo_lo_comprado(s) - _f(s.get("pocket_investment")), 0.0)
+                          for s in medidos),
             "medible": bool(medidos),
             "fondos": fondos,
         })
@@ -3182,6 +3186,9 @@ def preguntas_clave_data(resultados: dict) -> dict | None:
                                                 for s in filas)}
 
 
+_VIG_SIN_RESULTADO = ("precio", "roc")   # alertas que no dependen del resultado del fondo
+
+
 def vigilar_data(resultados: dict, salud_por_ticker: dict) -> dict | None:
     """Datos del componente «Lo que toca vigilar».
 
@@ -3199,31 +3206,40 @@ def vigilar_data(resultados: dict, salud_por_ticker: dict) -> dict | None:
     de `salud_por_ticker` (alfabético) y el que más costaba podía quedar tercero. Cada punto
     lleva `corto`, la etiqueta de la fila compacta; el popup sigue saliendo de `tip`."""
     etfs = fondos_por_categoria(resultados).get("dividendos", ())
-    pares, sanos = [], []
+    pares, sanos, sin_contar = [], [], []
+    # Un fondo cuyo historial no deja medir su resultado conserva las alertas que no salen
+    # de ese resultado (el precio y el ROC) y pierde las que sí (cubre, yield): su
+    # `net_profit` cuenta como ganancia o pérdida lo que el archivo no documenta.
+    poco_fiables = set(_poco_fiables(resultados, list(salud_por_ticker)))
     for ticker, salud in salud_por_ticker.items():
         stats = resultados.get(ticker)
         if not _tiene_datos(stats):
             continue
+        sin_resultado = ticker in poco_fiables
         inv = _todo_lo_comprado(stats)
         tr = stats["net_profit"]
         div = (stats.get("dividends_net_total") if stats.get("dividends_net_total") is not None
                else stats.get("dividends_collected_cash", 0))
         capital = tr - div
         flags = _vig_flags(ticker, stats, salud or {}, tr, div, capital, etfs)
+        if sin_resultado:
+            flags = [f for f in flags if f["clave"] in _VIG_SIN_RESULTADO]
         if not flags:
-            sanos.append(ticker)
+            (sin_contar if sin_resultado else sanos).append(ticker)
             continue
         texto, tono = _VIG_CHIP.get((salud or {}).get("verdict"), ("Sin veredicto", "mut"))
-        pares.append((round(tr, 2), {
+        pares.append((0.0 if sin_resultado else round(tr, 2), {
             "ticker": ticker, "chip_texto": texto, "chip_tono": tono,
-            "retorno": _vig_dinero(tr),
-            "retorno_pct": _vig_pct(tr / inv * 100, dec=2) if inv > 0 else None,
-            "tono": "neg" if round(tr, 2) < 0 else "pos",
+            "retorno": "sin medir" if sin_resultado else _vig_dinero(tr),
+            "retorno_pct": (_vig_pct(tr / inv * 100, dec=2)
+                            if inv > 0 and not sin_resultado else None),
+            "tono": "" if sin_resultado else ("neg" if round(tr, 2) < 0 else "pos"),
+            "sin_resultado": sin_resultado,
             "flags": flags,
         }))
     fondos = [fo for _, fo in sorted(pares, key=lambda par: (par[0], par[1]["ticker"]))]
 
-    if not fondos and not sanos:
+    if not fondos and not sanos and not sin_contar:
         return None
 
     rutas = []
@@ -3236,12 +3252,15 @@ def vigilar_data(resultados: dict, salud_por_ticker: dict) -> dict | None:
         rutas.append({"clave": clave, "etiqueta": etiqueta, "que": r["que"],
                       "cat": r["cat"], "vista": r["vista"], "etf": etf})
 
-    n = len(fondos) + len(sanos)
+    n = len(fondos) + len(sanos) + len(sin_contar)
     orden = " · el que más te cuesta, arriba" if len(fondos) > 1 else ""
     return {
         "eyebrow": f"Portafolio Dividendos · {n} fondo{'' if n == 1 else 's'}{orden}",
         "fondos": fondos,
         "sanos": f"{', '.join(sanos)}: sin alertas." if sanos else None,
+        "sin_contar": sin_contar,
+        "sin_medir": (f"{', '.join(sin_contar)}: sin alertas de precio; su historial no deja medir su resultado."
+                      if sin_contar else None),
         "rutas": rutas,
     }
 
