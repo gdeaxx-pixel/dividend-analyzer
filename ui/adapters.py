@@ -2859,6 +2859,8 @@ def total_cuenta_data(resultados: dict) -> dict | None:
         "pct": (retorno / pusiste * 100) if pusiste > 0 else 0.0,
         "fondos": len(filas),
         "sin_contar": sin_contar,
+        "sin_precios": sorted(t for t, s in resultados.items()
+                              if isinstance(s, dict) and "error" in s and not s.get("skipped")),
         "cobrado_ventas": cobrado_ventas,
         "pusiste_vista": pusiste_r,
         "tienes_hoy_vista": tienes_r,
@@ -2908,6 +2910,8 @@ def portafolios_data(resultados: dict, classify_map: dict) -> dict | None:
             "veredicto": (_veredicto_portafolio(precio, div, tr, inv, costo=costo) if medidos
                           else "El historial de estos fondos no deja medir su resultado."),
             "sin_contar": sin_contar,
+            "ventas": sum(max(_todo_lo_comprado(s) - _f(s.get("pocket_investment")), 0.0)
+                          for s in medidos),
             "medible": bool(medidos),
             "fondos": fondos,
         })
@@ -3200,9 +3204,10 @@ def vigilar_data(resultados: dict, salud_por_ticker: dict) -> dict | None:
     lleva `corto`, la etiqueta de la fila compacta; el popup sigue saliendo de `tip`."""
     etfs = fondos_por_categoria(resultados).get("dividendos", ())
     pares, sanos = [], []
+    sin_contar = _poco_fiables(resultados, list(salud_por_ticker))
     for ticker, salud in salud_por_ticker.items():
         stats = resultados.get(ticker)
-        if not _tiene_datos(stats):
+        if not _tiene_datos(stats) or ticker in sin_contar:
             continue
         inv = _todo_lo_comprado(stats)
         tr = stats["net_profit"]
@@ -3223,7 +3228,7 @@ def vigilar_data(resultados: dict, salud_por_ticker: dict) -> dict | None:
         }))
     fondos = [fo for _, fo in sorted(pares, key=lambda par: (par[0], par[1]["ticker"]))]
 
-    if not fondos and not sanos:
+    if not fondos and not sanos and not sin_contar:
         return None
 
     rutas = []
@@ -3236,12 +3241,15 @@ def vigilar_data(resultados: dict, salud_por_ticker: dict) -> dict | None:
         rutas.append({"clave": clave, "etiqueta": etiqueta, "que": r["que"],
                       "cat": r["cat"], "vista": r["vista"], "etf": etf})
 
-    n = len(fondos) + len(sanos)
+    n = len(fondos) + len(sanos) + len(sin_contar)
     orden = " · el que más te cuesta, arriba" if len(fondos) > 1 else ""
     return {
         "eyebrow": f"Portafolio Dividendos · {n} fondo{'' if n == 1 else 's'}{orden}",
         "fondos": fondos,
         "sanos": f"{', '.join(sanos)}: sin alertas." if sanos else None,
+        "sin_contar": sin_contar,
+        "sin_medir": (f"{', '.join(sin_contar)}: sin revisar aquí, su historial no deja medir su resultado."
+                      if sin_contar else None),
         "rutas": rutas,
     }
 

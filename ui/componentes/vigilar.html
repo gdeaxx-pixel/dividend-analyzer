@@ -161,6 +161,7 @@
     <div class="fondos" id="vig-fondos"></div>
     <p class="hint" id="vig-hint" hidden>Toca una etiqueta para ver qué pasa.</p>
     <p class="sanos" id="vig-sanos" hidden></p>
+    <p class="sanos" id="vig-sin-medir" hidden></p>
   </section>
 </div>
 
@@ -227,6 +228,8 @@ const DATA = {{DATA_JSON}};
   document.getElementById("vig-hint").hidden = !hayFlags;
   var sanos = document.getElementById("vig-sanos");
   if (DATA.sanos) { sanos.textContent = DATA.sanos; sanos.hidden = false; }
+  var sinMedir = document.getElementById("vig-sin-medir");
+  if (DATA.sin_medir) { sinMedir.textContent = DATA.sin_medir; sinMedir.hidden = false; }
 
   var modal = document.getElementById("vig-modal");
   var box = document.getElementById("vm-box");

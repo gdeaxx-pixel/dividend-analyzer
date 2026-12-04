@@ -216,7 +216,7 @@ def test_el_recorrido_pinta_el_porcentaje_sobre_lo_comprado(monkeypatch):
     v = _cashflow(monkeypatch, CON_VENTA, "VTI", FINAL)
     assert "+68.0%" in v["pct"] and "+$1,700.00" in v["pct"]
     assert "170" not in v["pct"], "1.700 sobre los 1.000 que quedan puestos"
-    assert v["grande"] == "$2,700.00"
+    assert v["grande"] == "+$1,700.00", "el último paso da el resultado, no el valor"
 
 
 def test_un_paso_intermedio_tambien_divide_por_lo_comprado(monkeypatch):
@@ -351,3 +351,44 @@ def test_el_metodo_sin_ventas_no_lleva_nota(monkeypatch):
     res, df = _cartera(monkeypatch, SIN_VENTA)
     v = _leer(_pagina("metodo_real.html", metodo_real_data(res, df, logic.RATE_UNDECLARED)), _METODO)
     assert v["nota"] is None and v["payback"].startswith("0.48")
+
+
+_ULTIMO_PASO = """() => {
+  const t = id => document.getElementById(id);
+  const mosaico = [...document.querySelectorAll('#waffle, .waffle-wrap, .wf-legend, .legend')].map(e => e.innerText).join(' ');
+  return {columnas: document.querySelectorAll('.col').length,
+          reservadas: [...document.querySelectorAll('.slot-ghost')].map(e => e.innerText),
+          franja: (document.querySelector('.gap-band') || {}).innerText || null,
+          linea: !!document.querySelector('.costline'),
+          titulo: t('vKick').innerText, salida: t('ioOutLab').innerText,
+          pagina: document.body.innerText};
+}"""
+
+
+def _ultimo_paso(monkeypatch, ticker, paso=FINAL):
+    res, _ = _cartera(monkeypatch, CON_VENTA)
+    return _leer(_pagina("cashflow.html", cashflow_data(res[ticker], ticker), PASO=paso), _ULTIMO_PASO)
+
+
+def test_el_ultimo_paso_da_el_resultado_y_no_deja_columna_de_mas(monkeypatch):
+    v = _ultimo_paso(monkeypatch, "VTI")
+    assert v["columnas"] == len(STEP_LABELS), "una columna por paso, ni una más"
+    assert v["reservadas"] == []
+    assert "undefined" not in v["pagina"].lower()
+    assert v["titulo"].upper() == "TU RESULTADO REAL" and v["salida"].upper() == "TIENES HOY"
+    assert v["franja"] == "+$1,700.00" and v["linea"], "la franja del resultado y la línea de lo puesto"
+
+
+def test_antes_del_ultimo_paso_no_hay_franja_ni_rotulo_sin_nombre(monkeypatch):
+    v = _ultimo_paso(monkeypatch, "VTI", paso=FINAL - 1)
+    assert v["columnas"] == len(STEP_LABELS)
+    assert v["reservadas"] and all(r.strip().lower() == STEP_LABELS[-1].lower() for r in v["reservadas"])
+    assert v["franja"] is None and not v["linea"]
+    assert v["titulo"].upper() != "TU RESULTADO REAL" and v["salida"].upper() == "AHORA"
+
+
+def test_el_mosaico_con_ventas_no_dice_capital_aportado(monkeypatch):
+    con = _ultimo_paso(monkeypatch, "VTI")["pagina"]
+    sin = _ultimo_paso(monkeypatch, "SCHD")["pagina"]
+    assert "Lo que queda puesto — sigue entero." in con and "capital aportado" not in con.lower()
+    assert "Tu capital aportado — sigue entero." in sin
