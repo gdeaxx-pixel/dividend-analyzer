@@ -1048,6 +1048,7 @@
       </div>
 
       <p class="he-context" id="heContext"></p>
+      <p class="he-context" id="heVentas" hidden></p>
 
       <div class="he-scroll">
         <!-- Dos lecturas de la MISMA posición, una debajo de otra en la misma
@@ -1147,7 +1148,10 @@
     function money(x) { return "$" + miles(x); }
     function neg(x) { return "−$" + miles(x); }
     function signed(x) { return (x >= 0 ? "+" : "−") + "$" + miles(x); }
-    function pctOf(x) { var p = x / POCKET * 100; return (p >= 0 ? "+" : "−") + Math.abs(p).toFixed(1) + "%"; }
+    // Con ventas el porcentaje se mide sobre todo lo comprado, no sobre lo que queda puesto.
+    var COMPRADO = D.COMPRADO > 0 ? D.COMPRADO : POCKET, VENTAS = D.VENTAS > 0 ? D.VENTAS : 0;
+    var HAY_VENTAS = VENTAS > 0.005;
+    function pctOf(x) { var p = x / COMPRADO * 100; return (p >= 0 ? "+" : "−") + Math.abs(p).toFixed(1) + "%"; }
     function setText(id, txt) { var el = document.getElementById(id); if (el) el.textContent = txt; }
     function setHtml(id, html) { var el = document.getElementById(id); if (el) el.innerHTML = html; }
 
@@ -1174,6 +1178,12 @@
     // El contexto de la posición va arriba: con un solo ETF, fecha y ticker serían
     // dos columnas constantes repetidas en las dos filas.
     setHtml("heContext", TICKER + " · desde el " + INICIO);
+    if (HAY_VENTAS) {
+      setText("heVentas", "Compraste " + money(COMPRADO) + " y tus ventas ya te devolvieron " + money(VENTAS) +
+        ". La inversión de la hoja son los " + money(POCKET) + " que quedan puestos; los porcentajes se miden sobre los " +
+        money(COMPRADO) + " que compraste.");
+      var _hv = document.getElementById("heVentas"); if (_hv) _hv.hidden = false;
+    }
 
     // Fila 1 — la hoja tal como la tienes. Las cuatro columnas del desglose llevan
     // un guion: esa información no existe en ella.
