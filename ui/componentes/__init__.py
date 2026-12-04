@@ -202,7 +202,7 @@ def _montar(html: str, alto: int) -> None:
 def render_cashflow(datos: dict, paso: int, tema: str, alto: int = ALTO_CASHFLOW) -> None:
     """Dibuja el recorrido del dinero en el paso indicado.
 
-    `datos` viene de `ui.adapters.cashflow_data`; `paso` es 0-7 y lo controla el rail
+    `datos` viene de `ui.adapters.cashflow_data`; `paso` es 0-6 y lo controla el rail
     nativo. El JSON se serializa con `_json`, que escapa lo necesario para vivir
     dentro de un `<script>`. `tema` es "Claro"/"Oscuro" (`st.session_state["vd_tema"]`).
     """
@@ -449,7 +449,7 @@ def render_metodologia(tema: str, alto: int = ALTO_METODOLOGIA, anchor: str | No
 
 
 def render_rail(labels: list, activo: int, key: str = "vd_paso") -> int:
-    """Rail de 8 pasos: barra de progreso + etiqueta, como el `.step` del artifact.
+    """Rail de 7 pasos: barra de progreso + etiqueta, como el `.step` del artifact.
 
     En el demo el rail es HTML y cambia sin recargar; aquí cada clic es un rerun de
     Streamlit. Es el precio de tener el estado en Python, y está aprobado en el traspaso.
@@ -474,7 +474,7 @@ def render_rail(labels: list, activo: int, key: str = "vd_paso") -> int:
                         st.rerun()
         # Leyenda «Paso N de 8 · Etiqueta», solo visible en móvil (ver @media en
         # `ui/chrome.py`): en desktop el texto por paso ya cumple ese rol; a 375px
-        # Streamlit apila las 8 columnas y el texto por botón se oculta, así que esta
+        # Streamlit apila las 7 columnas y el texto por botón se oculta, así que esta
         # línea es lo único que sigue comunicando dónde va el usuario.
         st.markdown(
             f'<div class="vd-rail-legend">Paso {actual + 1} de {len(labels)} · '

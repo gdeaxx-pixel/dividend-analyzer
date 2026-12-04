@@ -265,7 +265,7 @@
 
   <div class="cards" id="cards"></div>
 
-  <p class="foot">Retorno total = valor de hoy + efectivo cobrado − invertido. Resumen redondeado; no es una tasa anual.</p>
+  <p class="foot" id="foot">Retorno total = valor de hoy + efectivo cobrado − invertido. Resumen redondeado; no es una tasa anual.</p>
 </div>
 
 <div id="modal-porta" role="dialog" aria-modal="true" aria-labelledby="mp-title">
@@ -307,6 +307,10 @@
     if (n <= 1) return `var(${r[0]})`;
     const p = Math.round(100 - i * 100 / (n - 1));
     return `color-mix(in srgb, var(${r[0]}) ${p}%, var(${r[1]}))`;
+  }
+
+  if (DATA.grupos.some((g) => g.ventas > 0.005)) {
+    document.getElementById("foot").textContent = "Retorno total = valor de hoy + efectivo cobrado + lo que te devolvieron tus ventas − lo que compraste. Resumen redondeado; no es una tasa anual.";
   }
 
   const grupos = DATA.grupos.map((g) => {

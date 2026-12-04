@@ -148,9 +148,9 @@ def test_cashflow_resultado_real_td_sigue_el_signo():
 
 def test_cashflow_stepnote_final_sigue_el_signo():
     html = _read(_CASHFLOW)
-    assert re.search(r'RESULTADO\s*>=\s*0\s*\n?\s*\?', html.split("function render(step)")[1][:4000]), (
-        "el texto del paso 8 (stepNote) no distingue ganador/perdedor")
-    assert "el mercado sumó" in html
+    assert re.search(r'lo que el mercado "\s*\+\s*\(RESULTADO\s*>=\s*0\s*\?\s*"sumó"\s*:\s*"se llevó"\)', html), (
+        "el texto del último paso (el de su columna, que es el que se muestra) no distingue "
+        "ganador/perdedor")
 
 
 # ── Parte 2 — metodologia.html § 9: ya no cita literales congelados ─────────────────────
