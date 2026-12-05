@@ -1,90 +1,94 @@
 # Generado por fetch_roc_19a.py: tasa de distribución TITULAR que anuncia YieldMax por fondo.
 # Refresco semanal vía .github/workflows/refresh-roc-19a.yml. No editar a mano.
 AMDY:
-  rate_pct: 55.61
-  as_of: '2026-11-18'
+  rate_pct: 58.34
+  as_of: '2026-12-02'
   source_url: https://yieldmaxetfs.com/our-etfs/amdy/
 AMZY:
-  rate_pct: 50.55
-  as_of: '2026-11-18'
+  rate_pct: 40.26
+  as_of: '2026-12-02'
   source_url: https://yieldmaxetfs.com/our-etfs/amzy/
 CONY:
-  rate_pct: 63.01
-  as_of: '2026-11-18'
+  rate_pct: 65.43
+  as_of: '2026-12-02'
   source_url: https://yieldmaxetfs.com/our-etfs/cony/
 GOOY:
-  rate_pct: 30.63
-  as_of: '2026-11-18'
+  rate_pct: 30.32
+  as_of: '2026-12-02'
   source_url: https://yieldmaxetfs.com/our-etfs/gooy/
 JPMO:
-  rate_pct: 22.16
-  as_of: '2026-11-18'
+  rate_pct: 18.32
+  as_of: '2026-12-02'
   source_url: https://yieldmaxetfs.com/our-etfs/jpmo/
 MSFO:
-  rate_pct: 28.87
-  as_of: '2026-11-18'
+  rate_pct: 25.7
+  as_of: '2026-12-02'
   source_url: https://yieldmaxetfs.com/our-etfs/msfo/
 MSTY:
-  rate_pct: 65.41
-  as_of: '2026-11-18'
+  rate_pct: 68.48
+  as_of: '2026-12-02'
   source_url: https://yieldmaxetfs.com/our-etfs/msty/
 NFLY:
-  rate_pct: 40.91
-  as_of: '2026-11-18'
+  rate_pct: 30.14
+  as_of: '2026-12-02'
   source_url: https://yieldmaxetfs.com/our-etfs/nfly/
 NVDY:
-  rate_pct: 35.9
-  as_of: '2026-11-18'
+  rate_pct: 50.08
+  as_of: '2026-12-02'
   source_url: https://yieldmaxetfs.com/our-etfs/nvdy/
 PLTY:
-  rate_pct: 50.66
-  as_of: '2026-11-18'
+  rate_pct: 55.61
+  as_of: '2026-12-02'
   source_url: https://yieldmaxetfs.com/our-etfs/plty/
 TSLY:
-  rate_pct: 57.73
-  as_of: '2026-11-18'
+  rate_pct: 50.47
+  as_of: '2026-12-02'
   source_url: https://yieldmaxetfs.com/our-etfs/tsly/
 YMAG:
-  rate_pct: 33.68
-  as_of: '2026-11-17'
+  rate_pct: 32.93
+  as_of: '2026-12-01'
   source_url: https://yieldmaxetfs.com/our-etfs/ymag/
 YMAX:
-  rate_pct: 31.58
-  as_of: '2026-11-17'
+  rate_pct: 40.25
+  as_of: '2026-12-01'
   source_url: https://yieldmaxetfs.com/our-etfs/ymax/
 APLY:
-  rate_pct: 31.29
-  as_of: '2026-11-18'
+  rate_pct: 30.45
+  as_of: '2026-12-02'
   source_url: https://yieldmaxetfs.com/our-etfs/aply/
 GDXY:
-  rate_pct: 35.68
-  as_of: '2026-11-18'
+  rate_pct: 45.63
+  as_of: '2026-12-02'
   source_url: https://yieldmaxetfs.com/our-etfs/gdxy/
 LFGY:
-  rate_pct: 40.75
-  as_of: '2026-11-17'
+  rate_pct: 40.02
+  as_of: '2026-12-01'
   source_url: https://yieldmaxetfs.com/our-etfs/lfgy/
 MRNY:
-  rate_pct: 75.46
-  as_of: '2026-11-18'
+  rate_pct: 165.25
+  as_of: '2026-12-02'
   source_url: https://yieldmaxetfs.com/our-etfs/mrny/
 PYPY:
-  rate_pct: 45.71
-  as_of: '2026-11-18'
+  rate_pct: 30.54
+  as_of: '2026-12-02'
   source_url: https://yieldmaxetfs.com/our-etfs/pypy/
 SNOY:
-  rate_pct: 50.23
-  as_of: '2026-11-18'
+  rate_pct: 50.02
+  as_of: '2026-12-02'
   source_url: https://yieldmaxetfs.com/our-etfs/snoy/
 TSMY:
-  rate_pct: 33.56
-  as_of: '2026-11-18'
+  rate_pct: 35.02
+  as_of: '2026-12-02'
   source_url: https://yieldmaxetfs.com/our-etfs/tsmy/
 ULTY:
-  rate_pct: 60.95
-  as_of: '2026-11-17'
+  rate_pct: 60.76
+  as_of: '2026-12-01'
   source_url: https://yieldmaxetfs.com/our-etfs/ulty/
 XOMO:
-  rate_pct: 25.51
-  as_of: '2026-11-18'
+  rate_pct: 25.8
+  as_of: '2026-12-02'
   source_url: https://yieldmaxetfs.com/our-etfs/xomo/
+CHPY:
+  rate_pct: 40.45
+  as_of: '2026-12-01'
+  source_url: https://yieldmaxetfs.com/our-etfs/chpy/

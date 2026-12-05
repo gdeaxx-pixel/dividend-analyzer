@@ -1,10 +1,14 @@
 # Generado por fetch_roc_19a.py (fuente: páginas oficiales de YieldMax).
 # Refresco semanal vía .github/workflows/refresh-roc-19a.yml. No editar a mano.
 MSTY:
-  asof: '2026-11-21'
+  asof: '2026-12-05'
   source_url: https://yieldmaxetfs.com/our-etfs/msty/
-  weighted_pct: 68.16
+  weighted_pct: 67.57
   per_distribution:
+  - date: '2026-12-02'
+    roc_pct: 0.0
+  - date: '2026-11-25'
+    roc_pct: 88.51
   - date: '2026-11-18'
     roc_pct: 95.54
   - date: '2026-11-11'
@@ -140,10 +144,14 @@ MSTY:
   - date: '2024-04-03'
     roc_pct: 100.0
 AMDY:
-  asof: '2026-11-21'
+  asof: '2026-12-05'
   source_url: https://yieldmaxetfs.com/our-etfs/amdy/
-  weighted_pct: 54.7
+  weighted_pct: 53.3
   per_distribution:
+  - date: '2026-12-02'
+    roc_pct: 0.0
+  - date: '2026-11-25'
+    roc_pct: 0.0
   - date: '2026-11-18'
     roc_pct: 94.97
   - date: '2026-11-11'
@@ -281,10 +289,14 @@ AMDY:
   - date: '2025-01-07'
     roc_pct: 0.0
 AMZY:
-  asof: '2026-11-21'
+  asof: '2026-12-05'
   source_url: https://yieldmaxetfs.com/our-etfs/amzy/
-  weighted_pct: 52.51
+  weighted_pct: 50.51
   per_distribution:
+  - date: '2026-12-02'
+    roc_pct: 41.41
+  - date: '2026-11-25'
+    roc_pct: 0.0
   - date: '2026-11-18'
     roc_pct: 0.0
   - date: '2026-11-11'
@@ -422,10 +434,14 @@ AMZY:
   - date: '2025-01-15'
     roc_pct: 30.39
 CONY:
-  asof: '2026-11-21'
+  asof: '2026-12-05'
   source_url: https://yieldmaxetfs.com/our-etfs/cony/
-  weighted_pct: 52.74
+  weighted_pct: 49.31
   per_distribution:
+  - date: '2026-12-02'
+    roc_pct: 50.31
+  - date: '2026-11-25'
+    roc_pct: 20.5
   - date: '2026-11-18'
     roc_pct: 94.16
   - date: '2026-11-11'
@@ -648,10 +664,14 @@ DISO:
   - date: '2025-05-07'
     roc_pct: 94.23
 JPMO:
-  asof: '2026-11-21'
+  asof: '2026-12-05'
   source_url: https://yieldmaxetfs.com/our-etfs/jpmo/
-  weighted_pct: 55.31
+  weighted_pct: 53.52
   per_distribution:
+  - date: '2026-12-02'
+    roc_pct: 82.99
+  - date: '2026-11-25'
+    roc_pct: 0.0
   - date: '2026-11-18'
     roc_pct: 88.08
   - date: '2026-11-11'
@@ -791,10 +811,14 @@ JPMO:
   - date: '2025-01-02'
     roc_pct: 30.9
 MSFO:
-  asof: '2026-11-21'
+  asof: '2026-12-05'
   source_url: https://yieldmaxetfs.com/our-etfs/msfo/
-  weighted_pct: 92.03
+  weighted_pct: 91.95
   per_distribution:
+  - date: '2026-12-02'
+    roc_pct: 87.86
+  - date: '2026-11-25'
+    roc_pct: 89.99
   - date: '2026-11-18'
     roc_pct: 90.2
   - date: '2026-11-11'
@@ -930,10 +954,14 @@ MSFO:
   - date: '2025-02-05'
     roc_pct: 86.27
 NFLY:
-  asof: '2026-11-21'
+  asof: '2026-12-05'
   source_url: https://yieldmaxetfs.com/our-etfs/nfly/
-  weighted_pct: 54.49
+  weighted_pct: 53.89
   per_distribution:
+  - date: '2026-12-02'
+    roc_pct: 89.11
+  - date: '2026-11-25'
+    roc_pct: 0.0
   - date: '2026-11-18'
     roc_pct: 91.55
   - date: '2026-11-11'
@@ -1069,10 +1097,14 @@ NFLY:
   - date: '2025-02-05'
     roc_pct: 96.05
 NVDY:
-  asof: '2026-11-21'
+  asof: '2026-12-05'
   source_url: https://yieldmaxetfs.com/our-etfs/nvdy/
-  weighted_pct: 42.6
+  weighted_pct: 45.8
   per_distribution:
+  - date: '2026-12-02'
+    roc_pct: 92.78
+  - date: '2026-11-25'
+    roc_pct: 90.58
   - date: '2026-11-18'
     roc_pct: 88.84
   - date: '2026-11-11'
@@ -1208,10 +1240,14 @@ NVDY:
   - date: '2023-08-03'
     roc_pct: 94.58
 PLTY:
-  asof: '2026-11-21'
+  asof: '2026-12-05'
   source_url: https://yieldmaxetfs.com/our-etfs/plty/
-  weighted_pct: 57.04
+  weighted_pct: 56.73
   per_distribution:
+  - date: '2026-12-02'
+    roc_pct: 95.02
+  - date: '2026-11-25'
+    roc_pct: 60.13
   - date: '2026-11-18'
     roc_pct: 93.99
   - date: '2026-11-11'
@@ -1343,10 +1379,14 @@ PLTY:
   - date: '2025-04-23'
     roc_pct: 98.08
 TSLY:
-  asof: '2026-11-21'
+  asof: '2026-12-05'
   source_url: https://yieldmaxetfs.com/our-etfs/tsly/
-  weighted_pct: 52.52
+  weighted_pct: 49.23
   per_distribution:
+  - date: '2026-12-02'
+    roc_pct: 100.0
+  - date: '2026-11-25'
+    roc_pct: 0.0
   - date: '2026-11-18'
     roc_pct: 0.0
   - date: '2026-11-11'
@@ -1476,10 +1516,14 @@ TSLY:
   - date: '2025-05-14'
     roc_pct: 97.9
 YMAG:
-  asof: '2026-11-21'
+  asof: '2026-12-05'
   source_url: https://yieldmaxetfs.com/our-etfs/ymag/
-  weighted_pct: 53.2
+  weighted_pct: 52.98
   per_distribution:
+  - date: '2026-12-01'
+    roc_pct: 47.16
+  - date: '2026-11-24'
+    roc_pct: 7.21
   - date: '2026-11-17'
     roc_pct: 46.59
   - date: '2026-11-10'
@@ -1651,10 +1695,14 @@ YMAG:
   - date: '2025-02-05'
     roc_pct: 92.99
 YMAX:
-  asof: '2026-11-21'
+  asof: '2026-12-05'
   source_url: https://yieldmaxetfs.com/our-etfs/ymax/
-  weighted_pct: 50.33
+  weighted_pct: 50.42
   per_distribution:
+  - date: '2026-12-01'
+    roc_pct: 34.83
+  - date: '2026-11-24'
+    roc_pct: 44.37
   - date: '2026-11-17'
     roc_pct: 10.17
   - date: '2026-11-10'
@@ -1824,10 +1872,14 @@ YMAX:
   - date: '2025-02-05'
     roc_pct: 94.58
 GOOY:
-  asof: '2026-11-21'
+  asof: '2026-12-05'
   source_url: https://yieldmaxetfs.com/our-etfs/gooy/
-  weighted_pct: 51.75
+  weighted_pct: 48.32
   per_distribution:
+  - date: '2026-12-02'
+    roc_pct: 89.33
+  - date: '2026-11-25'
+    roc_pct: 90.24
   - date: '2026-11-18'
     roc_pct: 88.74
   - date: '2026-11-11'
@@ -1965,10 +2017,14 @@ GOOY:
   - date: '2025-01-22'
     roc_pct: 0.0
 APLY:
-  asof: '2026-11-21'
+  asof: '2026-12-05'
   source_url: https://yieldmaxetfs.com/our-etfs/aply/
-  weighted_pct: 64.78
+  weighted_pct: 64.3
   per_distribution:
+  - date: '2026-12-02'
+    roc_pct: 91.88
+  - date: '2026-11-25'
+    roc_pct: 0.0
   - date: '2026-11-18'
     roc_pct: 92.22
   - date: '2026-11-11'
@@ -2106,10 +2162,14 @@ APLY:
   - date: '2025-01-15'
     roc_pct: 44.12
 GDXY:
-  asof: '2026-11-21'
+  asof: '2026-12-05'
   source_url: https://yieldmaxetfs.com/our-etfs/gdxy/
-  weighted_pct: 93.59
+  weighted_pct: 93.38
   per_distribution:
+  - date: '2026-12-02'
+    roc_pct: 91.56
+  - date: '2026-11-25'
+    roc_pct: 89.78
   - date: '2026-11-18'
     roc_pct: 89.88
   - date: '2026-11-11'
@@ -2241,10 +2301,14 @@ GDXY:
   - date: '2025-04-23'
     roc_pct: 0.0
 LFGY:
-  asof: '2026-11-21'
+  asof: '2026-12-05'
   source_url: https://yieldmaxetfs.com/our-etfs/lfgy/
-  weighted_pct: 60.15
+  weighted_pct: 61.45
   per_distribution:
+  - date: '2026-12-01'
+    roc_pct: 100.0
+  - date: '2026-11-24'
+    roc_pct: 100.0
   - date: '2026-11-17'
     roc_pct: 73.98
   - date: '2026-11-10'
@@ -2414,10 +2478,14 @@ LFGY:
   - date: '2025-02-05'
     roc_pct: 100.0
 MRNY:
-  asof: '2026-11-21'
+  asof: '2026-12-05'
   source_url: https://yieldmaxetfs.com/our-etfs/mrny/
-  weighted_pct: 57.07
+  weighted_pct: 57.45
   per_distribution:
+  - date: '2026-12-02'
+    roc_pct: 97.8
+  - date: '2026-11-25'
+    roc_pct: 0.0
   - date: '2026-11-18'
     roc_pct: 0.0
   - date: '2026-11-11'
@@ -2549,10 +2617,14 @@ MRNY:
   - date: '2025-04-23'
     roc_pct: 0.0
 PYPY:
-  asof: '2026-11-21'
+  asof: '2026-12-05'
   source_url: https://yieldmaxetfs.com/our-etfs/pypy/
-  weighted_pct: 91.86
+  weighted_pct: 91.79
   per_distribution:
+  - date: '2026-12-02'
+    roc_pct: 88.49
+  - date: '2026-11-25'
+    roc_pct: 89.78
   - date: '2026-11-18'
     roc_pct: 93.06
   - date: '2026-11-11'
@@ -2686,10 +2758,14 @@ PYPY:
   - date: '2025-02-05'
     roc_pct: 92.91
 SNOY:
-  asof: '2026-11-21'
+  asof: '2026-12-05'
   source_url: https://yieldmaxetfs.com/our-etfs/snoy/
-  weighted_pct: 56.96
+  weighted_pct: 57.66
   per_distribution:
+  - date: '2026-12-02'
+    roc_pct: 96.08
+  - date: '2026-11-25'
+    roc_pct: 96.56
   - date: '2026-11-18'
     roc_pct: 97.71
   - date: '2026-11-11'
@@ -2819,10 +2895,14 @@ SNOY:
   - date: '2025-05-14'
     roc_pct: 97.27
 TSMY:
-  asof: '2026-11-21'
+  asof: '2026-12-05'
   source_url: https://yieldmaxetfs.com/our-etfs/tsmy/
-  weighted_pct: 65.53
+  weighted_pct: 64.01
   per_distribution:
+  - date: '2026-12-02'
+    roc_pct: 90.58
+  - date: '2026-11-25'
+    roc_pct: 0.0
   - date: '2026-11-18'
     roc_pct: 89.02
   - date: '2026-11-11'
@@ -2950,10 +3030,14 @@ TSMY:
   - date: '2025-05-14'
     roc_pct: 95.7
 ULTY:
-  asof: '2026-11-21'
+  asof: '2026-12-05'
   source_url: https://yieldmaxetfs.com/our-etfs/ulty/
-  weighted_pct: 74.34
+  weighted_pct: 77.1
   per_distribution:
+  - date: '2026-12-01'
+    roc_pct: 100.0
+  - date: '2026-11-24'
+    roc_pct: 100.0
   - date: '2026-11-17'
     roc_pct: 0.0
   - date: '2026-11-10'
@@ -3127,10 +3211,14 @@ ULTY:
   - date: '2025-02-05'
     roc_pct: 100.0
 XOMO:
-  asof: '2026-11-21'
+  asof: '2026-12-05'
   source_url: https://yieldmaxetfs.com/our-etfs/xomo/
-  weighted_pct: 56.77
+  weighted_pct: 57.2
   per_distribution:
+  - date: '2026-12-02'
+    roc_pct: 0.0
+  - date: '2026-11-25'
+    roc_pct: 38.7
   - date: '2026-11-18'
     roc_pct: 43.53
   - date: '2026-11-11'
@@ -3259,3 +3347,178 @@ XOMO:
     roc_pct: 80.62
   - date: '2025-05-14'
     roc_pct: 85.39
+CHPY:
+  asof: '2026-12-05'
+  source_url: https://yieldmaxetfs.com/our-etfs/chpy/
+  weighted_pct: 59.68
+  per_distribution:
+  - date: '2026-12-01'
+    roc_pct: 0.0
+  - date: '2026-11-24'
+    roc_pct: 100.0
+  - date: '2026-11-17'
+    roc_pct: 38.13
+  - date: '2026-11-10'
+    roc_pct: 21.42
+  - date: '2026-11-04'
+    roc_pct: 99.09
+  - date: '2026-10-27'
+    roc_pct: 0.92
+  - date: '2026-10-20'
+    roc_pct: 23.12
+  - date: '2026-10-13'
+    roc_pct: 37.84
+  - date: '2026-10-06'
+    roc_pct: 100.0
+  - date: '2026-09-29'
+    roc_pct: 99.88
+  - date: '2026-09-22'
+    roc_pct: 99.74
+  - date: '2026-09-15'
+    roc_pct: 100.0
+  - date: '2026-09-08'
+    roc_pct: 0.0
+  - date: '2026-09-01'
+    roc_pct: 84.36
+  - date: '2026-08-25'
+    roc_pct: 0.0
+  - date: '2026-08-18'
+    roc_pct: 100.0
+  - date: '2026-08-11'
+    roc_pct: 97.66
+  - date: '2026-08-04'
+    roc_pct: 0.0
+  - date: '2026-07-28'
+    roc_pct: 96.95
+  - date: '2026-07-21'
+    roc_pct: 0.0
+  - date: '2026-07-14'
+    roc_pct: 0.0
+  - date: '2026-07-07'
+    roc_pct: 59.6
+  - date: '2026-06-30'
+    roc_pct: 0.0
+  - date: '2026-06-23'
+    roc_pct: 0.0
+  - date: '2026-06-16'
+    roc_pct: 0.0
+  - date: '2026-06-09'
+    roc_pct: 24.22
+  - date: '2026-06-02'
+    roc_pct: 100.0
+  - date: '2026-05-26'
+    roc_pct: 100.0
+  - date: '2026-05-19'
+    roc_pct: 100.0
+  - date: '2026-05-12'
+    roc_pct: 100.0
+  - date: '2026-05-05'
+    roc_pct: 100.0
+  - date: '2026-04-28'
+    roc_pct: 100.0
+  - date: '2026-04-21'
+    roc_pct: 100.0
+  - date: '2026-04-14'
+    roc_pct: 66.77
+  - date: '2026-04-07'
+    roc_pct: 65.56
+  - date: '2026-03-31'
+    roc_pct: 50.7
+  - date: '2026-03-24'
+    roc_pct: 0.0
+  - date: '2026-03-17'
+    roc_pct: 0.0
+  - date: '2026-03-10'
+    roc_pct: 0.0
+  - date: '2026-03-03'
+    roc_pct: 89.68
+  - date: '2026-02-24'
+    roc_pct: 100.0
+  - date: '2026-02-17'
+    roc_pct: 100.0
+  - date: '2026-02-10'
+    roc_pct: 34.54
+  - date: '2026-02-03'
+    roc_pct: 0.0
+  - date: '2026-01-27'
+    roc_pct: 100.0
+  - date: '2026-01-20'
+    roc_pct: 100.0
+  - date: '2026-01-13'
+    roc_pct: 100.0
+  - date: '2026-01-06'
+    roc_pct: 86.94
+  - date: '2025-12-30'
+    roc_pct: 99.47
+  - date: '2025-12-23'
+    roc_pct: 11.55
+  - date: '2025-12-16'
+    roc_pct: 97.08
+  - date: '2025-12-09'
+    roc_pct: 98.11
+  - date: '2025-12-02'
+    roc_pct: 99.43
+  - date: '2025-11-25'
+    roc_pct: 20.0
+  - date: '2025-11-18'
+    roc_pct: 0.0
+  - date: '2025-11-11'
+    roc_pct: 100.0
+  - date: '2025-11-04'
+    roc_pct: 0.0
+  - date: '2025-10-28'
+    roc_pct: 59.13
+  - date: '2025-10-21'
+    roc_pct: 67.85
+  - date: '2025-10-14'
+    roc_pct: 100.0
+  - date: '2025-10-08'
+    roc_pct: 100.0
+  - date: '2025-10-01'
+    roc_pct: 40.93
+  - date: '2025-09-24'
+    roc_pct: 95.46
+  - date: '2025-09-17'
+    roc_pct: 100.0
+  - date: '2025-09-10'
+    roc_pct: 38.46
+  - date: '2025-09-03'
+    roc_pct: 100.0
+  - date: '2025-08-27'
+    roc_pct: 97.43
+  - date: '2025-08-20'
+    roc_pct: 100.0
+  - date: '2025-08-13'
+    roc_pct: 20.03
+  - date: '2025-08-06'
+    roc_pct: 84.18
+  - date: '2025-07-30'
+    roc_pct: 99.55
+  - date: '2025-07-23'
+    roc_pct: 100.0
+  - date: '2025-07-16'
+    roc_pct: 100.0
+  - date: '2025-07-09'
+    roc_pct: 100.0
+  - date: '2025-07-02'
+    roc_pct: 99.14
+  - date: '2025-06-25'
+    roc_pct: 96.83
+  - date: '2025-06-18'
+    roc_pct: 100.0
+  - date: '2025-06-11'
+    roc_pct: 100.0
+  - date: '2025-06-04'
+    roc_pct: 100.0
+  - date: '2025-05-28'
+    roc_pct: 96.94
+  - date: '2025-05-21'
+    roc_pct: 100.0
+  - date: '2025-05-14'
+    roc_pct: 100.0
+  - date: '2025-05-07'
+    roc_pct: 97.94
+  - date: '2025-04-30'
+    roc_pct: 87.69
+  - date: '2025-04-23'
+    roc_pct: 0.23
