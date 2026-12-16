@@ -37,18 +37,9 @@ ALTO_CASHFLOW = 1750
 ALTO_HOJA = 700
 
 # Respaldo si el script auto-dimensionante no corre (ver `tools/_auto_alto.py`).
-# La medición vieja (901px) era solo a ancho de escritorio; a 320-375px los chips
-# envuelven en más filas y el panel crece. Re-medido en la auditoría del 2026-08-10 a
-# 375px: `body.scrollHeight` = 1025px. Se fija por encima de ESE caso, no del de
-# escritorio: sin scroll, lo que no cabe es inalcanzable, no solo invisible.
-ALTO_COMPARACION = 1200
-
-# Respaldo si el script auto-dimensionante no corre (ver `tools/_auto_alto.py`).
-# Mismo panel que ALTO_COMPARACION, pero el lede declara la fecha de corte y la nota
-# de cifras reales es más larga, así que crece un poco más. Medido en el navegador con
-# datos reales (`?demo=schwab2`, base MSTY · DRIP bruto): 974px a 1280 de ancho y
-# **1086px a 375px**. El auto-alto converge en esos valores sin oscilar.
-ALTO_COMPARACION_REAL = 1150
+# Medido el 2026-12-15 con el peor caso (todos los fondos y nombres que envuelven): 2387px a
+# 320 de pantalla, 2173px a 375 y 1092px en escritorio.
+ALTO_COMPARACION = 2500
 
 # Respaldo si el script auto-dimensionante no corre (ver `tools/_auto_alto.py`).
 # Medido en el navegador sobre las 5 sub-vistas (fixture `schwab_synth_1`, precios en
@@ -224,35 +215,10 @@ def render_hoja(datos: dict, tema: str, alto: int = ALTO_HOJA) -> None:
 
 
 def render_comparacion(datos: dict, tema: str, alto: int = ALTO_COMPARACION) -> None:
-    """Dibuja «Comparación · Simulación» (Total Return Graph). `datos` viene de
-    `ui.adapters.comparacion_data`: índice mensual real (caché de precio/dividendo +
-    `backtest.run_backtest`, Fase 3.3a del plan de remediación) para los 8 tickers de
-    `TRG_UNIVERSO`, sin depender del portafolio del usuario — mismo patrón
-    `{{DATA_JSON}}` que `render_hoja`/`render_comparacion_real`, ya no el modelo
-    paramétrico (`F`/`shapeOf`) que tenía antes.
-    """
+    """Dibuja «Comparación», la vista única. `datos` viene de `ui.adapters.comparacion_data`
+    con todas las corridas del motor ya hechas: el componente solo elige cuál dibujar, sin
+    rerun de Streamlit, y no calcula ninguna cifra en dólares."""
     html = _plantilla("comparacion.html")
-    html = _con_tema(html, tema)
-    html = html.replace("{{DATA_JSON}}", _json(datos, ensure_ascii=False))
-    _montar(html, alto)
-
-
-def render_comparacion_real(datos: dict, tema: str, alto: int = ALTO_COMPARACION_REAL) -> None:
-    """Dibuja «Comparación · Real» (Total Return Graph con datos reales). Mismo
-    componente/CSS/controles que la Simulación (`ui/componentes/comparacion_real.html`,
-    derivado por `tools/extract_comparacion_real.py`), pero leyendo `{{DATA_JSON}}` —
-    el índice TRI crudo de los 8 tickers × 3 modos que arma
-    `ui.adapters.trg_real_data` — en vez del modelo paramétrico. El componente no
-    calcula: series()/draw() en JS hacen la renormalización al fondo base elegido, sin
-    rerun de Streamlit (mapa-datos.md § 5, decisión 3 del traspaso 2026-08-10).
-
-    Nombrado distinto a `ui.vistas.render_trg_real` (el despachador que llama a esta
-    función) a propósito — mismo patrón que `render_cashflow`/`render_cash_flow` y
-    `render_hoja`/`render_hoja_excel`: dos módulos con responsabilidades distintas no
-    pueden compartir nombre de función sin que el import de uno choque con la
-    definición del otro.
-    """
-    html = _plantilla("comparacion_real.html")
     html = _con_tema(html, tema)
     html = html.replace("{{DATA_JSON}}", _json(datos, ensure_ascii=False))
     _montar(html, alto)
@@ -291,7 +257,7 @@ def render_metodo_real(datos: dict, tema: str, alto: int = ALTO_METODO_REAL) -> 
     170 KB y ya dibuja sus 5 sub-vistas de una pasada con un ciclo de vida cacheado
     por sesión; esta vista se invalida cada vez que se reedita la carga del CSV, un
     ciclo de vida distinto). `datos` viene de `ui.adapters.metodo_real_data` — `None`
-    lo maneja quien llama (mismo patrón que `render_comparacion_real`/`render_trg_real`).
+    lo maneja quien llama.
     """
     html = _plantilla("metodo_real.html")
     html = _con_tema(html, tema)

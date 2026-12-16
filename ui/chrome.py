@@ -111,6 +111,8 @@ CAT_FONDOS = "fondos"
 LABEL_FONDOS = "Fondo por fondo"
 CATS_FONDOS = ("largo", "dividendos")
 
+VISTA_COMPARACION = "comparacion"
+
 CAT_ORDER_TOTAL = (heredadas.CAT_CLAVE, riesgo.CAT_CLAVE, "largo", "dividendos", "comparacion",
                    "metodo", impuestos.CAT_CLAVE)
 _LABELS = {**nav.CAT_LABELS, heredadas.CAT_CLAVE: heredadas.CAT_LABEL,
@@ -138,11 +140,12 @@ class Ruta:
 
 
 def _vistas(categoria: str) -> dict:
-    """Vistas de una categoría. Comparación y Método tienen las suyas; «Largo Plazo» y
+    """Vistas de una categoría. Comparación es una sola desde el 2026-12-15 (antes Real y
+    Simulación, que `ui.nav` aún trae del demo) y Método tiene las suyas; «Largo Plazo» y
     «Dividendos» solo traen Cash flow (decisión de Daniel 2026-09-08): Salud NAV y Hoja
     Excel se retiran de la navegación — se llega directo al ticker desde la categoría."""
     if categoria == "comparacion":
-        return dict(nav.CMP_VIEWS)
+        return {VISTA_COMPARACION: nav.CAT_LABELS[VISTA_COMPARACION]}
     if categoria == "metodo":
         return dict(nav.MET_VIEWS)
     if categoria == heredadas.CAT_CLAVE:
@@ -161,14 +164,14 @@ def _ancla_metodologia(categoria: str, vista: str) -> str | None:
     funciona?» abra ya iluminando la sección relacionada con lo que se estaba
     consultando, en vez de siempre el índice general (decisión de Daniel 2026-08-10,
     mapeo confirmado en la misma sesión). `None` cuando no hay una entrada 1:1 clara
-    (Comparación · Simulación, Detalle heredada): se abre sin resaltar, como antes."""
+    (Detalle heredada): se abre sin resaltar, como antes."""
     if vista == nav.VISTA_CON_ETF and categoria in nav.CATS:
         return "mt-viaje"
     if vista == "salud" and categoria in nav.CATS:
         return "mt-nav"
     if vista == "hoja" and categoria in nav.CATS:
         return "mt-hoja"
-    if categoria == "comparacion" and vista == "real":
+    if categoria == "comparacion":
         return "mt-tr"
     if categoria == "metodo":
         return "mt-metodo"
@@ -177,13 +180,13 @@ def _ancla_metodologia(categoria: str, vista: str) -> str | None:
 
 
 # Vistas que muestran el caso de estudio de la clase, no el archivo del cliente (P7,
-# 30-oct): `render_comparacion_simulacion` y `render_metodo_tradicional` no leen el CSV.
-_VISTAS_DE_EJEMPLO = {("comparacion", "simulacion"), ("metodo", "matriz")}
+# 30-oct): `render_metodo_tradicional` no lee el CSV.
+_VISTAS_DE_EJEMPLO = {("metodo", "matriz")}
 
 
 def _orden(categoria: str) -> tuple:
     if categoria == "comparacion":
-        orden = nav.CMP_ORDER
+        return (VISTA_COMPARACION,)
     elif categoria == "metodo":
         orden = nav.MET_ORDER
     elif categoria == heredadas.CAT_CLAVE:
@@ -197,7 +200,7 @@ def _orden(categoria: str) -> tuple:
     else:
         return tuple(nav.SECTION_ORDER)
     # Con archivo, la vista con tus datos va primero y es la que se abre (P7). Sin archivo
-    # (Riesgo sin CSV) Real y Matriz 2 no tienen qué dibujar: se queda el orden del demo.
+    # (Riesgo sin CSV) Matriz 2 no tiene qué dibujar: se queda el orden del demo.
     if riesgo.sin_archivo():
         return tuple(orden)
     return tuple(sorted(orden, key=lambda v: (categoria, v) in _VISTAS_DE_EJEMPLO))
@@ -211,10 +214,14 @@ def _origen(categoria: str, vista: str) -> tuple[str, str] | None:
     o `None` cuando no hay nada que distinguir (Q4).
 
     «Caso de ejemplo» avisa siempre: esas cifras no son las del cliente. «Con tus datos»
-    solo tiene sentido al lado de una vista de ejemplo —en Comparación y en Método— o
+    solo tiene sentido al lado de una vista de ejemplo —en Método— o
     cuando no hay archivo y TODA la app va con el caso de la clase. En el resto de las
-    secciones no distinguía nada y era una pieza más en pantalla.
+    secciones no distinguía nada y era una pieza más en pantalla. Comparación no lleva la
+    etiqueta aquí: se pasa de tu caso al de ejemplo dentro del componente, y es él quien la
+    pone.
     """
+    if categoria == "comparacion":
+        return None
     if (categoria, vista) in _VISTAS_DE_EJEMPLO or riesgo.sin_archivo():
         return "ejemplo", "Caso de ejemplo"
     if categoria in _CATS_CON_EJEMPLO:
@@ -308,7 +315,7 @@ def _sync_categoria() -> None:
 
 
 def _sync_vista(categoria: str) -> None:
-    """`on_change` de la fila de vistas de Comparación y Método tradicional (P1)."""
+    """`on_change` de la fila de vistas de Método tradicional (P1)."""
     st.session_state["vd_vista"] = st.session_state[f"vd_vista_w_{categoria}"]
     st.session_state["vd_panel"] = None
 
@@ -395,7 +402,7 @@ def _render_ayuda(alerta: bool, categoria: str, vista: str) -> None:
 def render_ruta(alerta: bool = False, habilitados: dict | None = None,
                 confiabilidad: str | None = None) -> Ruta:
     """Navegación visible (P1, 30-oct): una fila con las secciones siempre a la vista y,
-    debajo, las vistas de la sección (Comparación, Método tradicional) o sus fondos
+    debajo, las vistas de la sección (Método tradicional) o sus fondos
     (Dividendos, Largo plazo), con la etiqueta de dónde salen las cifras (P7). Antes las
     secciones y las vistas vivían en dos popovers y un cliente nuevo solo veía la activa.
 
@@ -915,6 +922,7 @@ _ESTILOS = """
            selectores salen rosados sobre el azul frío del artifact. */
         [data-baseweb="select"] > div,
         [data-baseweb="input"] > div,
+        [data-testid="stSelectbox"] [role="group"],
         [data-testid="stNumberInputContainer"] {
           background: var(--panel) !important;
           border: 1px solid var(--hair) !important;
@@ -924,13 +932,15 @@ _ESTILOS = """
            redondeado también en el tema oscuro. El foco se marca aquí porque el borde de
            arriba pisa el de Streamlit. */
         [data-testid="stNumberInputField"] { color: var(--ink) !important; }
+        /* Lo mismo con el desplegable: en 1.66 es un `ComboBox` sin `data-baseweb`. */
+        [data-testid="stSelectbox"] [role="group"] :is(input, button) { color: var(--ink) !important; }
         [data-testid="stNumberInputContainer"]:focus-within { border-color: var(--accent) !important; }
         [data-baseweb="popover"] li { background: var(--panel) !important; color: var(--ink) !important; }
         [data-baseweb="popover"] li:hover { background: var(--panel-tint) !important; }
 
         /* Sin border-radius en ningún componente: regla de marca IYG. */
         [data-baseweb="select"] > div, [data-baseweb="input"] > div,
-        [data-testid="stNumberInputContainer"],
+        [data-testid="stNumberInputContainer"], [data-testid="stSelectbox"] [role="group"],
         [data-baseweb="popover"] div, .stButton > button { border-radius: 0 !important; }
 
         @media (max-width: 640px) {

@@ -6211,3 +6211,51 @@ def build_withholding_diagnosis(stats: dict, ticker: str, entitled_pct=None,
             f'correspondería. Puede ser que parte de la distribución ya venga clasificada '
             f'como Retorno de Capital. Verifícalo contra tu 1042-S.')
     return out
+
+
+def current_treaty_gap(results: dict, profile: dict):
+    """¿Le están reteniendo HOY más de lo que le toca por el tratado de su país?
+
+    Mira solo el último año con dividendos de la cuenta: `build_withholding_diagnosis` mide
+    toda la historia, y a quien ya renovó su W-8BEN le seguiría diciendo que le retienen de
+    más. Suma en dólares los fondos que ese año pasan la misma holgura del diagnóstico
+    (`TASA_TOLERANCIA_PP` más un centavo por pago) y deja fuera los de retención imposible.
+
+    Devuelve `None` sin país declarado, sin tratado, si no hay exceso, si es de menos de $1 o
+    si lo retenido no se parece a ninguna tasa legal (un año con dos tasas mezcladas: el
+    promedio no es una tasa que nadie aplique). Si hay: `country`, `entitled_pct`,
+    `applied_pct` (la tasa legal), `year`, `excess`.
+    """
+    if not (profile or {}).get('rate_declared') or not profile.get('has_treaty'):
+        return None
+    entitled = float(profile['rate_pct'])
+    funds = []
+    for stats in (results or {}).values():
+        if not isinstance(stats, dict) or stats.get('skipped') or 'error' in stats:
+            continue
+        gross = {int(y): float(g) for y, g in (stats.get('dividends_gross_by_year') or {}).items()
+                 if g and float(g) > 0.01}
+        if not gross:
+            continue
+        diag = applied_withholding_rate(stats)
+        if diag.get('implausible'):
+            continue
+        withheld = {int(y): float(w) for y, w in diag['withheld_at_payment_by_year'].items()}
+        funds.append((gross, withheld, int(diag.get('n_tax_rows') or 0)))
+    if not funds:
+        return None
+    year = max(y for gross, _, _ in funds for y in gross)
+    gross_sum = withheld_sum = 0.0
+    for gross, withheld, n_rows in funds:
+        g, w = gross.get(year, 0.0), withheld.get(year, 0.0)
+        if w - g * entitled / 100.0 > g * TASA_TOLERANCIA_PP / 100.0 + n_rows * 0.01:
+            gross_sum, withheld_sum = gross_sum + g, withheld_sum + w
+    excess = withheld_sum - gross_sum * entitled / 100.0
+    if excess < 1.0:
+        return None
+    measured = withheld_sum / gross_sum * 100.0
+    applied = min(_TASAS_LEGALES_NRA, key=lambda r: abs(r - measured))
+    if applied <= entitled or abs(applied - measured) > TASA_TOLERANCIA_PP:
+        return None
+    return {'country': profile['country'], 'entitled_pct': entitled, 'applied_pct': applied,
+            'year': year, 'excess': round(excess, 2)}

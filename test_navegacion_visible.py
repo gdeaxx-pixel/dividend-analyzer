@@ -8,6 +8,7 @@ dispositivo una sola vez por visita. Mutantes en el cuerpo del PR.
 """
 import os
 
+import pytest
 from streamlit.testing.v1 import AppTest
 
 from ui import chrome, validacion
@@ -115,11 +116,13 @@ def test_sin_archivo_no_hay_cambiar_datos():
 
 # ── P7 · de dónde salen las cifras ────────────────────────────────────────────────────
 
-def test_con_archivo_comparacion_abre_en_tus_datos():
-    at = _app(_vd_resultados=_RESULTADOS, vd_categoria="comparacion")
-    assert at.session_state["_ruta"] == ("comparacion", "real")
-    assert list(at.button_group(key="vd_vista_w_comparacion").options) == ["Real", "Simulación"]
-    assert "Con tus datos" in _origen(at)
+@pytest.mark.parametrize("guardada", [None, "real", "simulacion"])
+def test_comparacion_es_una_sola_vista(guardada):
+    """Con y sin archivo, y aunque la sesión traiga el nombre de una de las dos vistas viejas."""
+    for estado in ({}, {"_vd_resultados": _RESULTADOS}):
+        at = _app(vd_categoria="comparacion", vd_vista=guardada, **estado)
+        assert at.session_state["_ruta"] == ("comparacion", "comparacion")
+        assert "vd_vista_w_comparacion" not in _claves(at), "una fila con una sola opción"
 
 
 def test_con_archivo_metodo_abre_en_matriz_2():
@@ -128,15 +131,9 @@ def test_con_archivo_metodo_abre_en_matriz_2():
 
 
 def test_las_vistas_de_la_clase_dicen_caso_de_ejemplo():
-    for categoria, vista in (("comparacion", "simulacion"), ("metodo", "matriz")):
-        at = _app(_vd_resultados=_RESULTADOS, vd_categoria=categoria, vd_vista=vista)
-        assert at.session_state["_ruta"] == (categoria, vista)
-        assert "Caso de ejemplo" in _origen(at), categoria
-
-
-def test_sin_archivo_la_comparacion_conserva_el_orden_del_demo():
-    at = _app(vd_categoria="comparacion")
-    assert at.session_state["_ruta"] == ("comparacion", "simulacion")
+    at = _app(_vd_resultados=_RESULTADOS, vd_categoria="metodo", vd_vista="matriz")
+    assert at.session_state["_ruta"] == ("metodo", "matriz")
+    assert "Caso de ejemplo" in _origen(at)
 
 
 # ── P8 · tema ─────────────────────────────────────────────────────────────────────────

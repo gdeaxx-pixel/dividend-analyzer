@@ -4,14 +4,11 @@ matriz» sobre el portafolio REAL del CSV cargado — traspaso 2026-08-17).
 
 No hay diseño nuevo que aprobar (Decisión 2 del traspaso): reusa la hoja de estilos
 completa y el vocabulario visual de `ui/componentes/metodo.html` (`.he-grid`/`.he-c`/
-`.he-h`/`.tm-grid*`/`.tm-escalera`/`.tm-step`/`.cmp-head`/`.cmp-summary`/`.cmp-notes`),
-igual que `tools/extract_comparacion_real.py` reusó CSS/panel de `comparacion.html`
-para `comparacion_real.html`.
+`.he-h`/`.tm-grid*`/`.tm-escalera`/`.tm-step`/`.cmp-head`/`.cmp-summary`/`.cmp-notes`).
 
-A diferencia de Comparación · Real, aquí NO hay un panel poblado del demo del que
+Aquí NO hay un panel poblado del demo del que
 derivar por sustitución quirúrgica: el panel «Matriz 2» del demo (`met-panel-matriz2`)
-sigue siendo un placeholder «En diseño» (igual que `cmp-panel-real` lo fue hasta que se
-construyó su componente) — así que el HTML/JS de las 4 secciones se ESCRIBE aquí,
+sigue siendo un placeholder «En diseño» — así que el HTML/JS de las 4 secciones se ESCRIBE aquí,
 reusando únicamente las CLASES CSS ya existentes (cero regla nueva), nunca copiando
 literales del demo. `initMetodo()` (~780 líneas) audita la cartera FIJA de Greco y no
 sirve de plantilla: cablea 5 filas fijas, no un número arbitrario de tickers.

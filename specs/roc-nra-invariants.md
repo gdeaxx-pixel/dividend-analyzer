@@ -237,8 +237,8 @@ Ejes vigentes y su objeto único:
 |---|---|---|
 | Impuesto/ROC de la cartera del CSV | `logic.build_tax_summary` | cuadritos, Hoja Excel, paso NRA |
 | Base bruto/neto por convención de bróker | `logic.build_dividend_tax_totals` | Hoja Excel, cashflow, tax_summary |
-| **Escenarios fiscales simulados** | **`ui.adapters._politica_fiscal`** → `escenarios` | **tablas Con/Sin DRIP y 3ª gráfica de «La matriz»; «Comparación · Simulación»; «Comparación · Real»** |
-| **%ROC por año fiscal** | **`ui.adapters._roc_pct_by_year`** — cierre fiscal (`logic.load_roc_ici`) por delante de la estimación (`logic.load_roc_19a`), año por año | alimenta a `_politica_fiscal`, o sea las 4 vistas |
+| **Escenarios fiscales simulados** | **`ui.adapters._politica_fiscal`** → `escenarios` | **tablas Con/Sin DRIP y 3ª gráfica de «La matriz»; «Comparación» (una sola vista desde el 2026-12-15)** |
+| **%ROC por año fiscal** | **`ui.adapters._roc_pct_by_year`** — cierre fiscal (`logic.load_roc_ici`) por delante de la estimación (`logic.load_roc_19a`), año por año | alimenta a `_politica_fiscal`, o sea a todas ellas |
 
 > **Por qué se añadió.** Hasta el 2026-08-21 el tercer eje no existía en este contrato, y por eso pudo crecer con **dos metodologías simultáneas**: las tablas reescalaban en JS (`bruto × (1 − tasa)`, un solo paso al final) mientras la gráfica simulaba evento a evento. La misma pantalla mostraba $177,289 y $78,816 para la misma cifra, con **562 tests en verde**. La regla estaba escrita y era correcta; lo que faltaba era que este eje estuviera dentro de su alcance.
 
@@ -246,11 +246,17 @@ Ejes vigentes y su objeto único:
 >
 > **`_tasa_efectiva_neta` no se borró y no es un modelo huérfano:** sigue siendo la tasa efectiva **reportada** («8.7%–17.6% según el fondo» en la nota al pie de la 3ª gráfica). Como cifra de cierre de ciclo es correcta; lo que una tasa no puede expresar es el momento. Que exista una función así es lícito — lo que el contrato prohíbe es que gobierne una simulación.
 >
-> **Actualizado (2026-11-24, decisión de Daniel).** La tasa reportada en el modo «ROC» ya no es `_tasa_efectiva_neta`: aplicaba el ponderado 19(a) a todo el horizonte mientras la curva de al lado usaba el %ROC por año con el cierre anual por delante (Regla 4b). Ahora la publica `ui.adapters._tasa_neta_simulada`, leída de la corrida sin reinversión: (retenido − reembolso cobrado − reembolso por cobrar) / bruto. Guardas: `test_metodo_serie.py::test_la_tasa_roc_es_la_de_la_simulacion_con_el_cierre_anual` (la rehace desde el caché de precios y el yaml del cierre leído aparte) y `::test_el_cierre_anual_mueve_la_tasa_donde_difiere_del_aviso`. `_tasa_efectiva_neta` queda para 'bruto', 'plano' y como contraste en `test_comparacion_data.py`.
+> **Actualizado (2026-11-24, decisión de Daniel).** La tasa reportada en el modo «ROC» ya no es `_tasa_efectiva_neta`: aplicaba el ponderado 19(a) a todo el horizonte mientras la curva de al lado usaba el %ROC por año con el cierre anual por delante (Regla 4b). Ahora la publica `ui.adapters._tasa_neta_simulada`, leída de la corrida sin reinversión: (retenido − reembolso cobrado − reembolso por cobrar) / bruto. Guardas: `test_metodo_serie.py::test_la_tasa_roc_es_la_de_la_simulacion_con_el_cierre_anual` (la rehace desde el caché de precios y el yaml del cierre leído aparte) y `::test_el_cierre_anual_mueve_la_tasa_donde_difiere_del_aviso`. `_tasa_efectiva_neta` queda para 'bruto', 'plano' y como contraste en los tests.
 
 > **Alcance cerrado el mismo día.** «Comparación · Real» (`trg_real_data`) también migró: corría `logic.build_drip_comparison_series` con el escudo dentro de la tasa, y la app llegó a mostrar **NVDY +250.85% en «Real» y +232.0% en «Simulación»** bajo la misma etiqueta «Con NRA · ROC 19a», a dos submenús de distancia. Hoy las cuatro vistas pasan por `_politica_fiscal`, y hay un test que **cruza las dos vistas de «Comparación» entre sí** (`test_un_solo_motor_fiscal.py::TestReconciliacionEntreLasDosVistas`), que es el guard que la Regla 3b exige y que no existía.
 >
 > Evidencia de que se cambió el modelo y no el motor de precios: al migrar, `bruto` y `plano` no se movieron **ni un decimal** en los 8 tickers —los dos motores ya coincidían donde no hay escudo que modelar— y `roc` se movió solo en los 4 fondos con avisos 19(a). `build_drip_comparison_series` / `build_roc_aware_withholding` / `build_total_return_series` quedaron sin consumidor vivo y se **borraron** de `logic.py` el mismo día, junto con sus 15 tests; la cobertura de los casos borde del mapeo ROC→año se trasladó al objeto vivo (`test_politica_fiscal.py`), que hasta entonces no tenía ninguna. Queda un guard que impide reintroducirlas (`test_un_solo_motor_fiscal.py::TestElMotorViejoNoVuelve`).
+
+> **Una sola «Comparación» (2026-12-15, decisión de Daniel).** «Real» y «Simulación» se unieron: `trg_real_data` y la `comparacion_data` de entonces ya no existen, ni las pruebas que las cruzaban entre sí (con una vista no hay dos que cruzar). Los párrafos de arriba quedan como historia. Lo vigente:
+> - `ui.adapters.comparacion_series` corre el motor con `_politica_fiscal` para cada fecha de inicio, tasa de `NRA_COUNTRY_RATES`, con y sin devolución, y % de reinversión. Nada se renormaliza después: cada inicio es una compra nueva. Guardas: `test_comparacion_unida.py` (cada cifra contra una corrida directa, y un espía sobre lo que el motor recibe).
+> - **La tasa con la que abre es la que le APLICAN al cliente**, no la que le corresponde, cuando difieren: `logic.current_treaty_gap` la mide sobre el último año con dividendos de la cuenta. La que le corresponde se muestra al lado, sin mezclarlas. El aviso de Portafolios sale de la misma función.
+> - **Reinversión parcial** (`run_backtest(reinvest_fraction=)`): la fracción se aplica a cada dividendo neto y a cada devolución. No es el promedio de reinvertir todo y cobrar todo. El % del cliente se mide neto contra neto (`pct_reinversion`): en Schwab el efectivo cobrado viene en bruto.
+> - **La devolución en marzo del año siguiente es un supuesto** (`refund_month=3`) y la pantalla lo dice: en la realidad depende del bróker.
 
 **Requirement (gate):** Todo eje con más de una vista necesita un test que compare **dos vistas del mismo número entre sí**, no cada vista contra sí misma. La fuente de cada lado debe ser genuinamente independiente (p. ej. una suma columnas redondeadas en el componente, la otra mensualiza la serie diaria del motor).
 
@@ -321,7 +327,7 @@ Un test que codifica una coincidencia de mercado se rompe sin que nadie haya rot
 - **WHEN** hace falta una guarda de propiedad sobre los escenarios
 - **THEN** se assertá que el **impuesto neto** crece con la severidad del régimen (`bruto = 0 ≤ roc < plano`) y que el **capital aportado** no se mueve entre escenarios — dos cosas que no dependen de ningún precio
 
-**Nota:** esta regla es la hermana fiscal de la lección que ya protege `test_comparacion_data.py` («NAV cayendo ⇒ el efectivo gana» es falso). El patrón se repite: en un fondo con trayectoria violenta, la intuición monótona falla. Manda la trayectoria, no el destino.
+**Nota:** esta regla es la hermana fiscal de la lección que ya protege `test_comparacion_unida.py` («NAV cayendo ⇒ el efectivo gana» es falso). El patrón se repite: en un fondo con trayectoria violenta, la intuición monótona falla. Manda la trayectoria, no el destino.
 
 ---
 

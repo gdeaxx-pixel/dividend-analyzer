@@ -247,6 +247,7 @@ class BacktestResult:
     daily: pd.DataFrame  # columnas: price, dividend_per_share, shares, gross_dividend,
                           # nra_withheld, net_dividend, cash_accum, portfolio_value,
                           # roc_refund, roc_receivable, total_value
+    reinvest_fraction: float = 1.0
 
     @property
     def gross_dividends_total(self) -> float:
@@ -312,6 +313,7 @@ def run_backtest(
     history: Optional[pd.DataFrame] = None,
     roc_pct_by_year: Optional[Mapping[int, float]] = None,
     refund_month: int = 3,
+    reinvest_fraction: Optional[float] = None,
 ) -> BacktestResult:
     """Motor event-driven: recorre el calendario real de `ticker` dia a dia desde
     `start_date` (precio + distribucion, ambos reales de yfinance) y simula una posicion que
@@ -323,6 +325,11 @@ def run_backtest(
         antes de retirarse).
       - con `drip=False`: mantiene las acciones fijas y acumula la distribucion neta como
         efectivo sin invertir (no gana ni pierde con el precio).
+
+      - con `reinvest_fraction` (0.0-1.0) manda sobre `drip`: esa parte de CADA monto que
+        llega —distribucion neta o reembolso ROC— compra acciones y el resto entra a
+        `cash_accum`. 1.0 es `drip=True` y 0.0 es `drip=False`, la misma corrida; un valor
+        intermedio NO es el promedio de las dos (reinvertir compone), por eso se simula.
 
     `nra_rate` es un PARAMETRO de politica fiscal (0.0-1.0), no un dato historico — la
     retencion real depende del pais/tratado del inversor y no viene en la serie de yfinance
@@ -361,6 +368,10 @@ def run_backtest(
         raise ValueError("run_backtest requiere initial_capital o initial_shares")
     if not (0.0 <= nra_rate <= 1.0):
         raise ValueError(f"nra_rate fuera de rango [0,1]: {nra_rate}")
+    if reinvest_fraction is None:
+        reinvest_fraction = 1.0 if drip else 0.0
+    if not (0.0 <= reinvest_fraction <= 1.0):
+        raise ValueError(f"reinvest_fraction fuera de rango [0,1]: {reinvest_fraction}")
 
     if history is None:
         history = fetch_history(ticker, start=start_date, end=end_date)
@@ -406,37 +417,45 @@ def run_backtest(
     receivable_by_year: dict[int, float] = {}
     ultimo_precio = 0.0
     rows = []
-    for i, (date, row) in enumerate(history.iterrows()):
+    # Columnas como listas de floats, no `iterrows()`: son los mismos valores y la corrida
+    # baja de 20 ms a una fraccion. Comparacion corre cientos (fondo x inicio x impuesto).
+    cierres = history["Close"].astype(float).tolist()
+    repartos = (history["Dividends"].astype(float).tolist() if "Dividends" in history
+                else [0.0] * len(history))
+    cobro_desde: dict[int, pd.Timestamp] = {}
+    for i, date in enumerate(history.index):
         elegibles = shares if (i > 0 or preexistente) else 0.0
 
         # Un día sin cierre se valora y reinvierte al último cierre válido: con 0 la
         # posición valdría cero ese día y el dividendo reinvertido se quedaría fuera.
-        if pd.notna(row["Close"]) and float(row["Close"]) > 0:
-            ultimo_precio = float(row["Close"])
+        if cierres[i] > 0:                       # un NaN no es > 0: queda fuera solo
+            ultimo_precio = cierres[i]
         price = ultimo_precio
-        div_rate = float(row["Dividends"]) if pd.notna(row.get("Dividends", 0.0)) else 0.0
+        div_rate = repartos[i] if repartos[i] == repartos[i] else 0.0      # NaN != NaN
 
         # 1) ¿llego hoy el 1042-S de algun año ya cerrado? Se cobra ANTES de procesar la
         #    distribucion del dia: el reembolso es dinero disponible desde su fecha.
         roc_refund_hoy = 0.0
         for year in sorted(receivable_by_year):
-            if date >= pd.Timestamp(year=year + 1, month=refund_month, day=1):
+            if year not in cobro_desde:
+                cobro_desde[year] = pd.Timestamp(year=year + 1, month=refund_month, day=1)
+            if date >= cobro_desde[year]:
                 roc_refund_hoy += receivable_by_year.pop(year)
         if roc_refund_hoy > 0:
-            if drip and price > 0:
-                shares += roc_refund_hoy / price
-            else:
-                cash_accum += roc_refund_hoy
+            compra = roc_refund_hoy * reinvest_fraction if price > 0 else 0.0
+            if compra > 0:
+                shares += compra / price
+            cash_accum += roc_refund_hoy - compra
 
         gross_div = elegibles * div_rate if div_rate > 0 else 0.0
         nra_withheld = gross_div * nra_rate
         net_div = gross_div - nra_withheld
 
         if net_div > 0:
-            if drip and price > 0:
-                shares += net_div / price
-            else:
-                cash_accum += net_div
+            compra = net_div * reinvest_fraction if price > 0 else 0.0
+            if compra > 0:
+                shares += compra / price
+            cash_accum += net_div - compra
 
         # 2) devengar el reembolso de esta distribucion. `refund = retenido - retencion
         #    justa = nra_rate*bruto - nra_rate*bruto*(1-roc) = nra_rate*bruto*roc`, la
@@ -467,4 +486,4 @@ def run_backtest(
     daily = pd.DataFrame(rows).set_index("date")
     return BacktestResult(ticker=ticker, drip=drip, nra_rate=nra_rate,
                            initial_shares=initial_shares, initial_capital=initial_capital,
-                           daily=daily)
+                           daily=daily, reinvest_fraction=reinvest_fraction)

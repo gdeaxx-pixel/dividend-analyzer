@@ -24,19 +24,14 @@ import riesgo_mezcla
 # Universo del Total Return Graph — 5 fondos YieldMax + 3 ETFs de crecimiento + 4 acciones
 # subyacentes. Paleta y agrupación literales del demo (`viaje-dinero-waterfall.html:2781`).
 # Viven aquí (no en `ui/vistas.py`, que las tenía antes bajo `_TRG_*`) porque las consume
-# `trg_real_data`; `ui.vistas` ya importa de `ui.adapters`, así que dejarlas en vistas.py
+# `comparacion_series`; `ui.vistas` ya importa de `ui.adapters`, así que dejarlas en vistas.py
 # habría creado un import circular en cuanto el adapter necesitara leerlas.
 TRG_YM = ("NVDY", "TSLY", "CONY", "MSTY", "CHPY")
 TRG_GROWTH = ("SCHB", "XLK", "SMH")
 TRG_SUB = ("NVDA", "TSLA", "COIN", "MSTR")
 TRG_UNIVERSO = TRG_YM + TRG_GROWTH + TRG_SUB
-# La vista «Real» (trg_real_data) tiene sus chips hardcodeados aparte y nunca dibujaría los
-# subyacentes: si compartiera TRG_UNIVERSO bajaría 4 tickers x 3 modos para tirarlos, y los
-# listaría en su aviso «Sin datos». Se queda con el universo de 8.
-TRG_UNIVERSO_REAL = TRG_YM + TRG_GROWTH
-# Subyacente de cada YieldMax de un solo nombre. CHPY no tiene: no aparece en instruments.yaml
-# ni en YIELDMAX_RISK_PROFILES.
-TRG_PARES = {"NVDY": "NVDA", "TSLY": "TSLA", "CONY": "COIN", "MSTY": "MSTR"}
+# Orden de los chips de YieldMax en «Comparación», el del mockup aprobado.
+CMP_ORDEN_YM = ("MSTY", "NVDY", "TSLY", "CONY", "CHPY")
 TRG_COLORES = {"NVDY": "#1f86c4", "TSLY": "#d1662f", "CONY": "#b95cae", "MSTY": "#a8b020",
                "CHPY": "#17a89a", "SCHB": "#b06a3d", "XLK": "#8f76d4", "SMH": "#c99a26",
                # Cada subyacente toma la variante oscura del color de su YieldMax (paleta
@@ -44,12 +39,6 @@ TRG_COLORES = {"NVDY": "#1f86c4", "TSLY": "#d1662f", "CONY": "#b95cae", "MSTY": 
                # comparte familia de color y el ojo lo agrupa solo.
                "NVDA": "#006497", "TSLA": "#C05621", "COIN": "#A84C9E", "MSTR": "#98A000"}
 TRG_MODOS = ("bruto", "roc", "plano")
-
-# Destino de la tercera línea de «Sin DRIP» (Fase 3.3a-cosecha): cada distribución del
-# fondo base, en vez de quedarse quieta como efectivo, compra este ticker el día que se
-# cobra. Fijo por ahora -- el mecanismo (_serie_cosecha) no depende del destino, pero el
-# selector en UI es una decision de producto aparte.
-CMP_COSECHA_DESTINO = "SCHB"
 
 
 # Etiquetas del rail: los mismos nombres que las columnas de la cascada (`lab` en
@@ -135,7 +124,7 @@ def _tiene_datos(stats) -> bool:
     no puede pasar es armar la lista con la primera y leer los números de la
     segunda — de ahí el `KeyError: 'pocket_investment'` de esta vista.
 
-    Vive aquí (no en `ui/heredadas.py`) porque `trg_real_data` también lo necesita
+    Vive aquí (no en `ui/heredadas.py`) porque `comparacion_cliente` también lo necesita
     y `ui.heredadas` ya importa de `ui.adapters` — el helper no puede vivir en
     heredadas sin crear un import circular.
     """
@@ -1271,82 +1260,49 @@ def diagnosticar_bloqueo(datos: dict, stats: dict, fallos: list, sujeto: str = "
     }
 
 
-def _trg_ancla(historias: dict):
-    """El YM de `TRG_YM` con la incepción más antigua entre las historias YA cargadas —
-    decisión 4 del traspaso 2026-08-10: el ancla NO se hardcodea (hoy es TSLY; mañana
-    puede entrar otro fondo). Devuelve (ticker, Timestamp) o (None, None) si ninguno de
-    los 5 cargó.
+# ── Comparación: una sola vista ───────────────────────────────────────────────────────
+#
+# Reemplaza a «Comparación · Real» y «Comparación · Simulación» (dos componentes y dos
+# adapters) desde el 2026-12-15. Diseño aprobado por Daniel:
+# `Obsidian/APPs/Dividend-Analyzer/demos/comparacion-unida/`; los 15 puntos que resuelve,
+# en `correcciones-pendientes-2026-11-04.md`.
 
-    Recibe las historias en vez de descargarlas: antes hacía su propia ronda de
-    `logic.fetch_market_data` —a la red, en runtime— y después `trg_real_data` volvía a
-    bajar los mismos 8 tickers. Hoy ambos leen el mismo dict del caché de precio.
-    """
-    mejor_tk, mejor_start = None, None
-    for tk in TRG_YM:
-        history = historias.get(tk)
-        if history is None or history.empty:
-            continue
-        start = history.index.min()
-        if mejor_start is None or start < mejor_start:
-            mejor_tk, mejor_start = tk, start
-    return mejor_tk, mejor_start
+# Capital de las corridas: la vista habla de «$100 en cada fondo», así que aquí son dólares,
+# no un índice que el componente renormalice.
+_INDICE_CAPITAL = 100.0
+# La tasa general de EE. UU.: la que se usa sin archivo o sin país declarado, y la de los
+# paneles pedagógicos de «La matriz».
+_CMP_FLAT_RATE = 0.30
+CMP_TASAS = tuple(sorted({int(t) for t, _ in logic.NRA_COUNTRY_RATES.values()}))
+# Contra qué se compara el fondo en el caso de ejemplo (sin archivo).
+CMP_EJEMPLO = ("SMH", "SCHB")
+CMP_PAIS_CORTO = {"Estados Unidos": "EE. UU.", "Otros LATAM": "otro país de Latinoamérica"}
+# El azul de la gráfica es solo lo que sigue invertido (guía de gráficas): NVDY y NVDA, que
+# en el resto de la app son azules, van en gris en esta vista.
+CMP_COLORES = {**TRG_COLORES, "NVDY": "#85878f", "NVDA": "#6f7178"}
 
 
-def trg_real_data(resultados: dict, tasa_pct: float, pais: str | None = None) -> dict | None:
-    """JSON para `ui/componentes/comparacion_real.html` (Total Return Graph · datos
-    reales): el índice TRI crudo de los 8 tickers de `TRG_UNIVERSO_REAL` × 3 modos
-    fiscales sobre la ventana completa (mapa-datos.md § 5). No incluye los 4 subyacentes
-    (`TRG_SUB`) — este componente nunca dibuja esos chips, se aísla a propósito.
+def comparacion_series(pcts: tuple = ()) -> dict | None:
+    """Las corridas de «Comparación»: $100 en cada fondo, por día de inicio, impuesto y
+    reinversión. No depende del cliente salvo por `pcts`, los porcentajes de reinversión
+    (enteros, 0-100) que además de 0 y 100 hay que tener listos para «Como tú».
 
-    El componente no calcula nada — Python entrega el índice base 100 (normalizado en
-    la incepción de cada ticker, o en la del ancla si es posterior) y JS renormaliza
-    al fondo base que el usuario elija dentro del iframe, sin rerun (decisión 3 del
-    traspaso 2026-08-10: arquitectura Exhibit 2 del paper Morningstar TRI). Por eso las
-    series se calculan UNA vez por (ticker, modo), siempre ancladas al YM más antiguo —
-    no una por cada posible selección de fondo base.
+    - **Un mismo día para todos.** Los fondos elegidos arrancan el día que nació el más nuevo
+      de ellos, y cada arranque es una corrida propia del motor: nada se renormaliza después
+      (renormalizar arrastraba la cuenta por cobrar de antes del inicio). `series[inicio]`
+      solo trae los fondos que ya existían ese día.
+    - **Impuesto**: la clave `{tasa}{dev|sin}{pct}` es una tasa de `CMP_TASAS` con la
+      devolución por ROC (`dev`) o sin ella (`sin`), y sale de `_politica_fiscal`, el objeto
+      único. Con 0% no hay nada que devolver: solo existe `0sin…`.
+    - Cada entrada son tres índices a `u` (invertido, efectivo y total, al cierre de cada
+      mes; el primer punto es el día de inicio) y los tres importes de hoy: invertido,
+      efectivo y por devolver.
 
-    **Motor y política fiscal (migración 2026-08-21).** Corre `price_cache.load_history`
-    + `backtest.run_backtest` con `_politica_fiscal`, exactamente igual que
-    `comparacion_data`. Hasta esa fecha usaba `logic.build_drip_comparison_series`, que
-    (a) bajaba de yfinance EN RUNTIME por cada ticker y modo —`fetch_market_data`, la
-    última ruta de la UI que tocaba la red— y (b) modelaba el escudo ROC como tasa
-    efectiva `tasa × (1 − ROC)` aplicada al cobro, o sea asumiendo que el dinero nunca
-    sale del fondo. Hoy retiene la tasa COMPLETA al cobro y el reembolso llega con el
-    1042-S, meses después. El modo `bruto` no se movió ni un decimal (ahí no hay nada
-    que retener y los dos motores ya coincidían: NVDY 365.54 en ambos); `roc` y `plano`
-    sí, y bastante — ver el PR de la migración.
-
-    A diferencia de «Simulación», la tasa NO es el 30% fijo: sale del país declarado por
-    el cliente (`ui.estado.perfil_fiscal()` → `tasa_pct`), y por eso viaja como
-    `base_rate` hasta `_politica_fiscal`. Sin país declarado, quien llama sustituye por
-    `NRA_DEFAULT_RATE` (30%) — el peor caso, nunca 0%.
-
-    Devuelve `None` si el ancla (el YM de incepción más antigua) no está en el caché; para
-    cualquier otro ticker, si falla simplemente no aparece en `idx`/`incep`/`col` — el
-    componente omite su chip, no inventa una serie. `fuente`/`degradado`/`faltantes`
-    declaran de dónde salió cada serie, igual que en `comparacion_data`: un caché vencido
-    que se rellenó de la red se dice, no se calla.
-
-    **Límite conocido del eje mensual (auditoría 2026-08-10).** Dentro del mes en que
-    arranca el fondo base, el base y sus comparadores NO se anclan en el mismo
-    instante: el base entra por su primer dato real (la excepción de primer-mes de
-    `_mensualizar_desde`) y los comparadores, que ya existían, por el cierre de fin de
-    ese mes.
-    Son hasta ~3 semanas de desfase en un solo punto, el de normalización. Medido con
-    base MSTY (incepción 22-feb-2024): el componente da SMH +173% donde el cálculo
-    diario da +176%; MSTY +23% contra +24%. Es la contrapartida declarada de portar el
-    eje mensual del demo (decisión 5 del traspaso) y afecta solo a la comparación
-    visual, nunca a una cifra fiscal. Si algún día hace falta paridad exacta con el
-    cálculo diario, la vía es interpolar el valor de cada comparador en la fecha real
-    de incepción del base, no volver a serie diaria (multiplicaría el JSON por ~20).
-    """
-    if tasa_pct is None:
-        raise ValueError("trg_real_data requiere una tasa: sin país declarado, quien "
-                         "llama debe sustituir por NRA_DEFAULT_RATE, nunca por 0")
+    Precios y dividendos salen de `price_cache.load_history`: aquí no se llama a la red.
+    Devuelve `None` si no cargó ningún fondo YieldMax."""
     historias: dict[str, pd.DataFrame] = {}
     fuente: dict[str, str] = {}
-    asof_candidatos: list[str] = []
-    for tk in TRG_UNIVERSO_REAL:
+    for tk in TRG_UNIVERSO:
         try:
             hr = price_cache.load_history(tk)
         except Exception:
@@ -1355,129 +1311,194 @@ def trg_real_data(resultados: dict, tasa_pct: float, pais: str | None = None) ->
             continue
         historias[tk] = hr.history.sort_index()
         fuente[tk] = hr.source
-        if hr.cache_asof:
-            asof_candidatos.append(hr.cache_asof)
-
-    ancla, ancla_start = _trg_ancla(historias)
-    if ancla is None:
+    if not any(tk in historias for tk in TRG_YM):
         return None
 
-    origen = [int(ancla_start.year), int(ancla_start.month) - 1]
-    roc19a = logic.load_roc_19a()
-    roc_ici = logic.load_roc_ici()
-    base_rate = tasa_pct / 100.0
+    # Todas terminan el mismo día: un fondo con datos más frescos que otro compararía dos
+    # fechas distintas sin decirlo.
+    fin = min(h.index.max() for h in historias.values())
+    historias = {tk: h.loc[:fin] for tk, h in historias.items()}
+    inicio = {tk: h.index.min() for tk, h in historias.items()}
+    sin_dividendos = sorted(
+        tk for tk, h in historias.items()
+        if float(h.get("Dividends", pd.Series(dtype=float)).fillna(0).sum()) == 0.0)
 
-    idx: dict = {modo: {} for modo in TRG_MODOS}
-    incep: dict = {}
-    grp: dict = {}
-    last = 0
+    roc19a, roc_ici = logic.load_roc_19a(), logic.load_roc_ici()
+    fracciones = sorted({0, 100} | {int(p) for p in pcts})
+    unicas: list[list[float]] = []
+    posicion: dict[tuple, int] = {}
 
-    for tk, history in historias.items():
-        # La ventana arranca en el ancla: un comparador que ya existía antes no puede
-        # aportar retorno de meses en que la lección todavía no había empezado.
-        start = max(history.index.min(), ancla_start)
-        incep[tk] = (int(start.year) - origen[0]) * 12 + (int(start.month) - 1 - origen[1])
-        grp[tk] = "ym" if tk in TRG_YM else "growth"
-        for modo in TRG_MODOS:
-            pol = _politica_fiscal(tk, modo, roc19a, roc_ici, base_rate=base_rate)
-            r = backtest.run_backtest(tk, start_date=start, initial_capital=_INDICE_CAPITAL,
-                                      drip=True, nra_rate=pol.rate, history=history,
-                                      roc_pct_by_year=pol.roc_pct_by_year)
-            if r.daily.empty:
+    def _guardar(valores) -> int:
+        clave = tuple(round(float(v), 1) for v in valores)
+        if clave not in posicion:
+            posicion[clave] = len(unicas)
+            unicas.append(list(clave))
+        return posicion[clave]
+
+    series: dict[str, dict] = {}
+    for dia in sorted(set(inicio.values())):
+        por_fondo: dict[str, dict] = {}
+        for tk, historia in historias.items():
+            if inicio[tk] > dia:
                 continue
-            valores = _mensualizar_desde(r.daily["total_value"], origen)
-            idx[modo][tk] = valores
-            if valores:
-                last = max(last, max(int(m) for m in valores))
+            tramo = historia.loc[dia:]
+            meses = tramo.index.year * 12 + tramo.index.month
+            corte = [0] + [i for i in range(len(tramo))
+                           if (i + 1 == len(tramo) or meses[i + 1] != meses[i])
+                           and meses[i] != meses[0]]
+            hechas: dict[tuple, list] = {}
+            entradas: dict[str, list] = {}
+            for tasa in CMP_TASAS:
+                for modo in (("dev", "sin") if tasa else ("sin",)):
+                    pol = _politica_fiscal(tk, "roc" if modo == "dev" else "plano", roc19a,
+                                           roc_ici, base_rate=tasa / 100.0)
+                    for pct in fracciones:
+                        # Sin dividendos no hay impuesto ni reinversión, y sin ROC «dev» y
+                        # «sin» son la misma política: es la misma corrida, no se repite.
+                        corrida = (() if tk in sin_dividendos else
+                                   (pol.rate, pct, tuple(sorted(pol.roc_pct_by_year.items()))))
+                        if corrida not in hechas:
+                            d = backtest.run_backtest(
+                                tk, start_date=dia, initial_capital=_INDICE_CAPITAL,
+                                nra_rate=pol.rate, history=tramo,
+                                roc_pct_by_year=pol.roc_pct_by_year,
+                                reinvest_fraction=pct / 100.0).daily
+                            ult = d.iloc[-1]
+                            hechas[corrida] = [
+                                _guardar(d[col].iloc[corte]) for col in
+                                ("portfolio_value", "cash_accum", "total_value")
+                            ] + [round(float(ult[col]), 2) for col in
+                                 ("portfolio_value", "cash_accum", "roc_receivable")]
+                        entradas[f"{tasa}{modo}{pct}"] = hechas[corrida]
+            por_fondo[tk] = entradas
+        series[str(dia.date())] = por_fondo
 
-    # Q6: gemelo de Q5 para la vista Real. En modo «roc» el índice es `total_value`, que
-    # incluye `roc_receivable` (backtest.py:443): dividir entre `tot[startM]` mete en el
-    # denominador la cuenta por cobrar devengada ANTES del inicio elegido. Aquí `baseIncep`
-    # es la incepción del fondo base Y NADA MÁS (no el máximo de la pantalla como en la
-    # Simulación), así que solo afecta a un comparador MÁS VIEJO que el base — medido sobre
-    # el universo real: 10 combinaciones, peor error 2.94 pp, y el signo CAMBIA según el
-    # fondo. No se puede cerrar con una fórmula: con DRIP el reembolso compra acciones
-    # cuando se cobra (backtest.py:414) y la dinámica del motor es homogénea de grado 1,
-    # luego exigiría el receivable POR AÑO y su fecha de reembolso (spec Q6 §3, refutado
-    # en Q5 §3 y §14). El arreglo es el mismo que Q5: la corrida limpia —el motor otra vez
-    # desde startM con la cuenta por cobrar en cero— precalculada aquí y publicada como
-    # `idxDesde[tk][str(t0)]`.
-    #
-    # Las dos trampas propias de este componente:
-    #   - `start` vuelve a clampar al ancla (`history.loc[start:]`, el MISMO corte que el
-    #     loop de arriba). Con el filtro de abajo es redundante —en un ticker pre-ancla
-    #     (solo llega así con caché vencido: el caché corta todo en `CACHE_START`) la única
-    #     clave que cambia es "0", y `t0 <= incep[tk]` la excluye siempre—, pero si ese
-    #     filtro se afloja a `<`, sin el clamp la entrada "0" arrancaría a fin de mes y no
-    #     el día del ancla. Lo vigila un espía en el test, no una cifra.
-    #   - `_politica_fiscal` recibe `base_rate=base_rate`: a diferencia de
-    #     `comparacion_data`, aquí la tasa sale del país del usuario y la corrida limpia
-    #     debe correr bajo el MISMO régimen fiscal que el índice (mutante M6).
-    #
-    # Solo modo «roc»: en bruto y plano `roc_receivable` es 0 y la fórmula de siempre ya
-    # es exacta — lo vigila `test_q6_bruto_y_plano_no_necesitan_idxdesde`. Solo los t0 que
-    # el componente puede pedir: `startM = max(incep[base], incep[tk])`, así que
-    # t0 ∈ set(incep.values()). Coste: ~22 corridas extra sobre el universo de hoy.
-    idx_desde: dict = {}
-    t0_candidatos = sorted(set(incep.values()))
-    for tk, history in historias.items():
-        start = max(history.index.min(), ancla_start)      # EL MISMO clamp que el loop de arriba
-        pol = _politica_fiscal(tk, "roc", roc19a, roc_ici, base_rate=base_rate)
-        fecha_de_mes = _fecha_por_mes(history.loc[start:]["Close"], origen)
-        for t0 in t0_candidatos:
-            # Las claves de `fecha_de_mes` son `str` (mismo juego que `_mensualizar_desde`);
-            # comparar con el `int` dejaría `idx_desde` vacío y la vista caería EN SILENCIO
-            # a la fórmula mala.
-            if t0 <= incep[tk] or str(t0) not in fecha_de_mes:
-                continue          # t0 == su propia incepción: la fórmula de hoy ya es exacta
-            r = backtest.run_backtest(tk, start_date=fecha_de_mes[str(t0)],
-                                      initial_capital=_INDICE_CAPITAL, drip=True,
-                                      nra_rate=pol.rate, history=history,
-                                      roc_pct_by_year=pol.roc_pct_by_year)
-            idx_desde.setdefault(tk, {})[str(t0)] = _mensualizar_desde(
-                r.daily["total_value"], origen)
-
-    classify_map = logic.classify_tickers(list(resultados.keys()))
-    poseidos = [t for t, m in classify_map.items()
-                if m == "mode_a" and t in TRG_YM and _tiene_datos(resultados.get(t))]
-    base_defecto = (max(poseidos, key=lambda t: (resultados.get(t) or {}).get("market_value") or 0)
-                    if poseidos else ancla)
+    roc: dict[str, dict] = {}
+    for tk in historias:
+        por_anio, de_donde = _roc_pct_by_year(tk, roc19a, roc_ici, con_fuente=True)
+        if not por_anio:
+            continue
+        ultimo = max(por_anio)
+        roc[tk] = {"ano": ultimo, "pct": round(por_anio[ultimo], 1),
+                   "cierre": de_donde.get(ultimo) == "cierre",
+                   "anos": {str(a): round(p, 1) for a, p in sorted(por_anio.items())}}
 
     return {
-        "origen": origen,
-        "last": last,
-        "base_defecto": base_defecto,
-        "tasa_pct": tasa_pct,
-        "pais": pais,
-        # La fecha que se muestra es la del CACHÉ que se usó, no la de hoy: el copy dice
-        # «precios y dividendos de mercado hasta el X», y con el motor viejo —que bajaba
-        # en vivo— hoy y el dato coincidían. Leyendo del caché ya no: anunciar la fecha de
-        # hoy sobre datos del viernes es exactamente la clase de cifra sin procedencia que
-        # el repo persigue. Mismo criterio que `comparacion_data`.
-        "asof": max(asof_candidatos) if asof_candidatos else datetime.date.today().isoformat(),
-        "incep": incep,
-        "grp": grp,
-        "col": {tk: TRG_COLORES[tk] for tk in historias if tk in TRG_COLORES},
-        "fuente": fuente,
-        "degradado": sorted(tk for tk, s in fuente.items() if s != "cache"),
-        "faltantes": sorted(t for t in TRG_UNIVERSO_REAL if t not in historias),
-        "idx": idx,
-        "idxDesde": idx_desde,
+        "fin": str(fin.date()),
+        "inicio": {tk: str(d.date()) for tk, d in inicio.items()},
+        "orden": [tk for tk in TRG_GROWTH[::-1] + CMP_ORDEN_YM + TRG_SUB if tk in historias],
+        "grupo": {tk: "ym" if tk in TRG_YM else "etf" if tk in TRG_GROWTH else "acc"
+                  for tk in historias},
+        "col": {tk: CMP_COLORES[tk] for tk in historias},
+        "roc": roc,
+        "sin_dividendos": sin_dividendos,
+        "degradado": sorted(tk for tk, f in fuente.items() if f != "cache"),
+        "faltantes": sorted(tk for tk in TRG_UNIVERSO if tk not in historias),
+        "u": unicas,
+        "s": series,
     }
 
 
-# Capital arbitrario para las corridas de `backtest.run_backtest` de las dos vistas de
-# «Comparacion»: como ambas entregan RATIOS (cada serie se renormaliza en JS contra su
-# propio valor de arranque), la escala no importa — 100 hace que el primer punto de cada
-# serie caiga en el mismo numero que un indice base-100 clasico, util para depurar el JSON
-# a ojo. Se llamaba `_CMP_CAPITAL` cuando solo lo usaba «Simulacion».
-_INDICE_CAPITAL = 100.0
+def pct_reinversion(stats: dict) -> tuple[float, float] | None:
+    """`(reinvertido, cobrado en efectivo)` de un fondo, los dos NETOS de retención, o `None`
+    si el archivo no trae dividendos suyos.
 
-# Retencion NRA plana del modo "Peor caso" — literal del demo (`RATE = 0.30` que tenia
-# `comparacion.html` antes de esta fase). Fijo, no depende del pais del usuario: a
-# diferencia de "Comparacion Real" (`trg_real_data`, atada al portafolio cargado),
-# "Simulacion" es un panel pedagogico independiente del CSV — no hay pais que leer.
-_CMP_FLAT_RATE = 0.30
+    El efectivo es `dividends_cash_net`, no `dividends_collected_cash`: en Schwab el segundo
+    viene en bruto (la retención va en su propia fila) y mezclarlo con lo reinvertido, que es
+    neto, baja el porcentaje."""
+    drip = max(0.0, _f(stats.get("dividends_collected_drip")))
+    neto = stats.get("dividends_cash_net")
+    cash = max(0.0, _f(neto if neto is not None else stats.get("dividends_collected_cash")))
+    return (drip, cash) if drip + cash > 0.01 else None
+
+
+def comparacion_cliente(resultados: dict, perfil: dict) -> dict | None:
+    """El caso con el que abre «Comparación» cuando hay archivo: sus fondos, su retención y
+    cuánto reinvierte. `None` sin archivo (la vista abre en el ejemplo).
+
+    - `mios`: los que tiene hoy y la vista sabe comparar, del que más vale al que menos;
+      `fuera`: los que tiene y la vista no maneja (se ven apagados, con su razón).
+    - `pct`: el porcentaje de cada fondo que reinvirtió, en enteros. Es el dato que la
+      pantalla dice, y con él se simula. `pct_cuenta` es el de toda la cuenta: el que se usa
+      al mirar un fondo suyo sin pagos todavía, o uno que no tiene.
+    - `tasa`: la que le APLICAN si su bróker no respeta el tratado de su país
+      (`logic.current_treaty_gap`), la de su país si no hay diferencia, y la general (30%)
+      si no lo ha declarado. `derecho` es la de su país."""
+    con_datos = {t: s for t, s in (resultados or {}).items() if _tiene_datos(s)}
+    if not con_datos:
+        return None
+    hoy = {t: s for t, s in con_datos.items() if _f(s.get("market_value")) > 0.01} or con_datos
+    por_valor = sorted(hoy, key=lambda t: (-_f(hoy[t].get("market_value")), t))
+    mios = [t for t in por_valor if t in TRG_UNIVERSO]
+
+    pct, drip_total, cash_total = {}, 0.0, 0.0
+    for t, s in con_datos.items():
+        medido = pct_reinversion(s)
+        if medido is None:
+            continue
+        drip, cash = medido
+        drip_total, cash_total = drip_total + drip, cash_total + cash
+        if t in mios:
+            pct[t] = round(100.0 * drip / (drip + cash))
+    cobrado = drip_total + cash_total
+
+    declarado = bool(perfil.get("rate_declared"))
+    derecho = int(perfil["rate_pct"]) if declarado else None
+    brecha = logic.current_treaty_gap(resultados, perfil)
+    return {
+        "mios": mios,
+        "fuera": [t for t in por_valor if t not in TRG_UNIVERSO],
+        "pct": pct,
+        "pct_cuenta": round(100.0 * drip_total / cobrado) if cobrado > 0.01 else None,
+        "pais": perfil.get("country") if declarado else None,
+        "derecho": derecho,
+        "tasa": (int(brecha["applied_pct"]) if brecha else
+                 derecho if declarado else round(_CMP_FLAT_RATE * 100)),
+    }
+
+
+def aviso_tratado_data(resultados: dict, perfil: dict) -> dict | None:
+    """Título y texto del aviso «Te están reteniendo de más» de Portafolios, o `None` si hoy
+    le aplican la tasa de su tratado (`logic.current_treaty_gap`). Es de la cuenta, no de un
+    fondo: el bróker aplica una sola tasa según el W-8BEN."""
+    brecha = logic.current_treaty_gap(resultados, perfil)
+    if brecha is None:
+        return None
+    hoy, toca = brecha["applied_pct"], brecha["entitled_pct"]
+    return {
+        "titulo": f"Te están reteniendo de más: {hoy:.0f}% en vez de {toca:.0f}%",
+        "texto": (f"De cada $1 de dividendo te quitan ${hoy / 100:.2f}, y por el tratado de "
+                  f"{brecha['country']} te corresponden ${toca / 100:.2f}. Revisa tu W-8BEN."),
+    }
+
+
+def comparacion_data(series: dict | None, cliente: dict | None) -> dict | None:
+    """JSON de `ui/componentes/comparacion.html`: las corridas más el caso del cliente y el
+    de ejemplo, ya sin los fondos que hoy no cargaron (`caidos`: los suyos que faltan).
+
+    El caso del cliente abre en su YieldMax de más valor; si no tiene, en su fondo mayor."""
+    if series is None:
+        return None
+    hay = series["inicio"]
+    base = next((t for t in CMP_ORDEN_YM if t in hay), None)
+    ejemplo = {"base": base, "cmp": [t for t in CMP_EJEMPLO if t in hay]}
+    if cliente is not None:
+        mios = [t for t in cliente["mios"] if t in hay]
+        cliente = {**cliente, "mios": mios,
+                   "caidos": [t for t in cliente["mios"] if t not in hay],
+                   "base": next((t for t in mios if t in TRG_YM), mios[0] if mios else None)}
+    return {**series, "cliente": cliente, "ejemplo": ejemplo,
+            "general": round(_CMP_FLAT_RATE * 100),
+            "paises": [[p, CMP_PAIS_CORTO.get(p, p), int(t), tratado]
+                       for p, (t, tratado) in logic.NRA_COUNTRY_RATES.items()]}
+
+
+def comparacion_pcts(cliente: dict | None) -> tuple:
+    """Los porcentajes de reinversión que hay que simular para un cliente."""
+    if cliente is None:
+        return ()
+    cuenta = [] if cliente["pct_cuenta"] is None else [cliente["pct_cuenta"]]
+    return tuple(sorted(set(cliente["pct"].values()) | set(cuenta)))
 
 
 def _tasa_efectiva_neta(ticker: str, modo: str, roc19a: dict) -> float:
@@ -1494,7 +1515,7 @@ def _tasa_efectiva_neta(ticker: str, modo: str, roc19a: dict) -> float:
         tasa plana.
 
     **Ya no gobierna ninguna corrida del motor** (migración 2026-08-21). Hasta esa fecha
-    `comparacion_data` se la pasaba como `nra_rate` y era el último punto del repo donde el
+    Comparación se la pasaba como `nra_rate` y era el último punto del repo donde el
     escudo ROC vivía DENTRO de la tasa. Meterlo ahí asume que el escudo aplica AL COBRO —que
     el dinero nunca sale del fondo y compone todo el tiempo—, y no es lo que ocurre: se
     retiene el 30% completo y el reembolso llega meses después, con el 1042-S. Quien simula
@@ -1506,16 +1527,14 @@ def _tasa_efectiva_neta(ticker: str, modo: str, roc19a: dict) -> float:
     Para 'bruto' y 'plano' es la cifra que se reporta. Para 'roc' **ya no** (2026-11-24): la
     nota al pie de la 3ª gráfica de «La matriz» («la tasa que acabas pagando») lee
     `_tasa_neta_simulada`, que sale de la corrida y por tanto del %ROC por año con el cierre
-    anual por delante. Esta versión con el ponderado 19(a) queda como contraste en
-    `test_comparacion_data.py`.
+    anual por delante. Esta versión con el ponderado 19(a) queda como contraste en los tests.
 
     `weighted_pct` es un PROMEDIO PONDERADO sobre una ventana rodante (~52 avisos más
     recientes, ver `logic.load_roc_19a`) — no la historia completa del fondo desde su
     incepción. Como tasa única para todo el horizonte es, por construcción, una
     EXTRAPOLACIÓN. `_roc_pct_by_year` no extrapola: usa el promedio de cada año y deja los
     años anteriores a la ventana sin escudo. Por eso esta tasa y la simulación pueden
-    discrepar incluso ignorando el momento, y por eso `comparacion_data` publica la ventana
-    en `roc19a` para que la UI declare el alcance en vez de presentarlo como medido.
+    discrepar incluso ignorando el momento.
     """
     if modo == "bruto":
         return 0.0
@@ -1551,20 +1570,14 @@ def _tasa_neta_simulada(corrida) -> float:
 
 
 def _mensualizar_desde(serie, origen, decimales: int = 4) -> dict:
-    """Remuestreo mensual (último cierre de cada mes) con la misma excepción de
-    primer-mes que `trg_real_data`: el primer bin suele ser parcial (la incepción real
-    casi nunca cae el día 1), y `.resample().last()` ahí devolvería el cierre de FIN de
-    ese mes en vez del valor real de arranque — que es justo el punto que cada serie usa
-    como su propio 100% (ver `_INDICE_CAPITAL`) o, en `metodo_serie_data`, como el dólar
-    exacto que salió del bolsillo el día que se abrió la posición.
+    """Remuestreo mensual (último cierre de cada mes) con una excepción en el
+    primer mes: ese bin suele ser parcial (la apertura casi nunca cae el día 1), y
+    `.resample().last()` ahí devolvería el cierre de FIN de ese mes en vez del valor real de
+    arranque, que en `metodo_serie_data` es el dólar exacto que salió del bolsillo el día que
+    se abrió la posición.
 
     Las claves son índices de mes relativos a `origen` (`[año, mes0]`), en texto, porque
     el destino es JSON y ahí toda clave es texto de todos modos.
-
-    Estaba definida dentro de `comparacion_data` como closure sobre su `origen`. Subió a
-    nivel de módulo cuando `metodo_serie_data` necesitó exactamente el mismo remuestreo:
-    dos copias de la excepción de primer-mes es justo el tipo de duplicado que después
-    diverge en una sola de las dos y nadie lo nota.
     """
     serie = serie.sort_index()
     mensual = serie.resample("ME").last().dropna()
@@ -1575,378 +1588,6 @@ def _mensualizar_desde(serie, origen, decimales: int = 4) -> dict:
         m = (int(fecha.year) - origen[0]) * 12 + (int(fecha.month) - 1 - origen[1])
         out[str(m)] = round(float(valor), decimales)
     return out
-
-
-def _fecha_por_mes(serie, origen) -> dict:
-    """Fecha REAL de trading (no el label de calendario de `.resample("ME")`, que puede caer
-    en fin de semana) del último día de cada mes, indexada por el mismo índice de mes que
-    `_mensualizar_desde`. El mes de la incepción apunta al primer día, con la misma
-    excepción de primer-bin que `_mensualizar_desde`.
-
-    Por construcción recorre el MISMO `mensual.index` que `_mensualizar_desde`, así que los
-    dos dicts tienen exactamente las mismas claves (`str`, porque el destino es JSON) — lo
-    vigila `test_q5_fecha_por_mes_y_mensualizar_comparten_claves`.
-
-    Estaba inline dentro de `test_q4_rebase_reproduce_el_motor_en_los_tres_modos`. Subió a
-    nivel de módulo cuando Q5 necesitó arrancar la corrida limpia en esa misma fecha exacta:
-    dos copias de la excepción de primer-bin es justo el duplicado que después diverge en una
-    sola de las dos y nadie lo nota (mismo motivo por el que subió `_mensualizar_desde`).
-    """
-    serie = serie.sort_index()
-    mensual = serie.resample("ME").last().dropna()
-    validos = serie.dropna()
-    out = {}
-    for i, etiqueta in enumerate(mensual.index):
-        m = (int(etiqueta.year) - origen[0]) * 12 + (int(etiqueta.month) - 1 - origen[1])
-        if i == 0:
-            out[str(m)] = serie.index.min()
-            continue
-        del_mes = validos.index[(validos.index.year == etiqueta.year)
-                                & (validos.index.month == etiqueta.month)]
-        out[str(m)] = del_mes.max()
-    return out
-
-
-def _serie_cosecha(r_sin, tri_destino: pd.Series) -> pd.Series | None:
-    """Tercera línea de «Sin DRIP»: en vez de dejar el efectivo cobrado quieto, lo pone a
-    comprar `CMP_COSECHA_DESTINO` (DRIP dentro del destino) el mismo día ex-dividendo en que
-    se cobra. Algebraicamente idéntico a simular la compra acción por acción, pero se arma
-    reutilizando el TRI del destino que `comparacion_data` ya calculó una vez por modo — cero
-    corridas nuevas de `run_backtest`.
-
-    `r_sin` es la corrida `drip=False` del fondo base (misma corrida que ya alimenta
-    `idxSin`/`precioSin` — Regla 2b: TODAS las columnas salen del mismo mundo). `tri_destino`
-    es `run_backtest(CMP_COSECHA_DESTINO, drip=True, ...).daily["total_value"]`, el índice
-    total-return del destino en dólares.
-
-    La suma tiene tres piezas:
-      - `portfolio_value` de `r_sin` — las acciones del fondo base nunca cambian de número
-        sin DRIP. NO se suma `cash_accum`: ese efectivo ya se convirtió en destino, sumarlo
-        sería contarlo dos veces.
-      - `unidades * tri` — el destino comprado con cada distribución (incluye el reembolso
-        ROC cuando se cobra: `cash_ev` suma `roc_refund`), valorado hoy.
-      - `roc_receivable` — lo que el 1042-S todavía no ha pagado, igual que en `idxSin`: es
-        un activo real, no una promesa.
-
-    Devuelve `None` si `tri_destino` no cubre la ventana completa de `r_sin` (destino sin
-    precio en algún día de la vida del fondo base) — nunca se interpola ni se dibuja a
-    medias.
-    """
-    tri = tri_destino.reindex(r_sin.daily.index).ffill()
-    if tri.isna().any() or (tri <= 0).any():
-        return None
-    cash_ev = r_sin.daily["net_dividend"] + r_sin.daily["roc_refund"]
-    unidades = (cash_ev / tri).cumsum()
-    return r_sin.daily["portfolio_value"] + unidades * tri + r_sin.daily["roc_receivable"]
-
-
-def _cosecha_usd(r_sin, serie_cosecha: pd.Series) -> dict:
-    """Los dos importes de la nota «El efectivo puesto a trabajar», por cada
-    `_INDICE_CAPITAL` invertido al arrancar `r_sin`: lo cobrado y dejado quieto, y lo que
-    vale hoy eso mismo puesto en el destino. Salen de la MISMA corrida que la línea."""
-    cash = float(r_sin.daily["cash_accum"].iloc[-1])
-    destino = float(serie_cosecha.iloc[-1] - r_sin.daily["portfolio_value"].iloc[-1]
-                    - r_sin.daily["roc_receivable"].iloc[-1])
-    return {"cash": round(cash, 2), "destino": round(destino, 2)}
-
-
-def comparacion_data() -> dict | None:
-    """JSON para `ui/componentes/comparacion.html` (Total Return Graph · Simulación).
-
-    Mismo patrón de índice mensual (`origen`/`last`/`idx[modo][tk][m]`) que
-    `trg_real_data`, pero con dos diferencias deliberadas (Fase 3.3a del plan de
-    remediación — reemplaza las cifras inventadas `F`/`shapeOf`/`targetEnd` que tenía
-    `comparacion.html`):
-
-      1. **No depende del portafolio del usuario.** `comparacion.html` es el panel
-         pedagógico "y si hubiera invertido en..." — vive fuera del wizard, sin CSV
-         cargado (a diferencia de "Comparación · Real", que sí necesita `resultados`).
-      2. **La fuente es `price_cache.load_history` + `backtest.run_backtest`**, no
-         `logic.build_drip_comparison_series` (retirada el 2026-08-21; en su momento era el
-         otro camino posible). Ese motor ya reconcilió al 0.013% contra
-         el extracto real de IB (Fase 3.1, `test_backtest.py`) y lee del caché en disco
-         (Fase 3.2, `test_price_cache.py`) — cero llamadas a yfinance en este código;
-         el único punto que puede tocar red es el fallback YA declarado dentro de
-         `price_cache.load_history` (cache ausente/vencido), y ese fallback se
-         propaga aquí vía `fuente`/`degradado`, nunca en silencio.
-
-    **Política fiscal: la del objeto único** (`_politica_fiscal`, migración 2026-08-21).
-    Los 3 modos de `TRG_MODOS` no son tres tasas: son tres políticas. «bruto» no retiene;
-    «plano» retiene el 30% y no devuelve nada; «roc» retiene el 30% COMPLETO al cobro y la
-    porción que el aviso 19(a) reclasifica vuelve en efectivo meses después, con el 1042-S
-    (`roc_pct_by_year` + `refund_month` de `run_backtest`). Hasta esta migración el modo
-    «roc» se simulaba con la tasa efectiva `0.30 × (1 − ROC)` —el escudo dentro de la
-    tasa—, que asume que el dinero nunca sale del fondo: la misma app decía «Con NRA · ROC
-    19a» en dos secciones con dos modelos distintos. La diferencia no es cosmética: de
-    −18.7 pp (TSLY) a +28.0 pp (MSTY) en el retorno total Con DRIP.
-
-    Consecuencia en el JSON: en modo «roc», `idx`/`idxSin` incluyen la cuenta por cobrar al
-    fisco (`roc_receivable`, un activo real) además del valor de mercado y el efectivo.
-    `precioSin` no — es solo precio, y por eso el área que el componente pinta como
-    «efectivo» en modo «roc» contiene también el reembolso pendiente. El copy lo declara.
-
-    Además del índice "Con DRIP" (`idx`, para los 12 tickers de `TRG_UNIVERSO`), calcula
-    "Sin DRIP" (`idxSin`/`precioSin`, para TODO el universo — cualquier ticker puede ser
-    fondo base, y el toggle "Cómo se reinvirtió" solo aplica al fondo base) separando
-    el retorno de precio puro del efectivo acumulado sin componer — la misma separación
-    que `seriesSin` dibuja en JS, ahora con datos reales en vez de una rampa lineal
-    fabricada sobre un `shapeOf` senoidal.
-
-    Devuelve `None` solo si NINGÚN ticker del universo pudo cargar historia (ni caché ni
-    yfinance en vivo) — la vista entera se degrada con un aviso explícito en vez de
-    dibujar un gráfico vacío o a medias.
-
-    **Tercera línea de "Sin DRIP": cosecha hacia `CMP_COSECHA_DESTINO`** (SCHB). En vez de
-    dejar el efectivo cobrado quieto (lo que ya dibuja `idxSin`), esta serie lo pone a
-    comprar el destino el mismo día que se cobra, con DRIP dentro del destino (`idxCosecha`,
-    `_serie_cosecha`). Reutiliza el TRI del destino —una corrida `run_backtest` por modo,
-    no una por ticker— y NO es un motor nuevo: es la misma corrida `drip=False` que ya
-    alimenta `idxSin` (Regla 2b: todas las columnas del mismo mundo), con el efectivo
-    convertido en unidades de destino en vez de acumulado sin invertir. Se omite (la clave
-    ni aparece) para el propio `CMP_COSECHA_DESTINO`, para tickers sin dividendo
-    (`sin_dividendos`), y si el destino no cubre la ventana completa del ticker.
-
-    Cuando la ventana del componente arranca después de la incepción del fondo, esa serie
-    no vale rebasada: lleva dentro el destino comprado antes. `idxCosechaDesde[modo][tk][t0]`
-    y `cosechaUSDDesde` son la misma cosecha sobre una corrida limpia desde `t0`, en los
-    tres modos y para los mismos `t0` que `idxDesde`.
-    """
-    historias: dict[str, price_cache.HistoryResult] = {}
-    for tk in TRG_UNIVERSO:
-        try:
-            hr = price_cache.load_history(tk)
-        except Exception:
-            continue
-        if hr.history is None or hr.history.empty:
-            continue
-        historias[tk] = hr
-
-    if not historias:
-        return None
-
-    ancla, ancla_start = None, None
-    for tk in TRG_YM:
-        if tk not in historias:
-            continue
-        start = historias[tk].history.sort_index().index.min()
-        if ancla_start is None or start < ancla_start:
-            ancla, ancla_start = tk, start
-    if ancla is None:
-        return None
-
-    origen = [int(ancla_start.year), int(ancla_start.month) - 1]
-    roc19a = logic.load_roc_19a()
-    roc_ici = logic.load_roc_ici()
-
-    def _mensualizar(serie) -> dict:
-        return _mensualizar_desde(serie, origen)
-
-    # Movido antes del loop principal (antes vivía después): la tercera línea de "Sin DRIP"
-    # (cosecha hacia CMP_COSECHA_DESTINO) necesita saber qué tickers no tienen dividendo
-    # ANTES de decidir si les calcula la serie, no después.
-    sin_dividendos = sorted(
-        tk for tk, hr in historias.items()
-        if float(hr.history.get("Dividends", pd.Series(dtype=float)).fillna(0).sum()) == 0.0)
-    sin_dividendos_set = set(sin_dividendos)
-
-    idx: dict = {modo: {} for modo in TRG_MODOS}
-    idx_sin: dict = {modo: {} for modo in TRG_MODOS}
-    idx_cosecha: dict = {modo: {} for modo in TRG_MODOS}
-    cosecha_usd: dict = {modo: {} for modo in TRG_MODOS}
-    precio_sin: dict = {}
-    incep: dict = {}
-    grp: dict = {}
-    last = 0
-
-    def _actualizar_last(valores: dict) -> None:
-        nonlocal last
-        if valores:
-            last = max(last, max(int(k) for k in valores))
-
-    # TRI del destino de cosecha, una corrida por modo (no una por ticker x modo): el
-    # divisor de "cuántas unidades de destino compró cada distribución" es el mismo para
-    # todos los fondos base en el mismo modo fiscal. Si el destino no cargó historia (caché
-    # ausente), `tri_por_modo` queda vacío y la tercera línea simplemente no se calcula para
-    # nadie — se degrada, no se dibuja a medias.
-    tri_por_modo: dict[str, pd.Series] = {}
-    _destino_hr = historias.get(CMP_COSECHA_DESTINO)
-    if _destino_hr is not None:
-        _destino_history = _destino_hr.history.sort_index()
-        _destino_start = _destino_history.index.min()
-        for modo in TRG_MODOS:
-            _pol_destino = _politica_fiscal(CMP_COSECHA_DESTINO, modo, roc19a, roc_ici)
-            _r_destino = backtest.run_backtest(
-                CMP_COSECHA_DESTINO, start_date=_destino_start, initial_capital=_INDICE_CAPITAL,
-                drip=True, nra_rate=_pol_destino.rate, history=_destino_history,
-                roc_pct_by_year=_pol_destino.roc_pct_by_year)
-            tri_por_modo[modo] = _r_destino.daily["total_value"]
-
-    for tk, hr in historias.items():
-        history = hr.history.sort_index()
-        start = history.index.min()
-        incep[tk] = (int(start.year) - origen[0]) * 12 + (int(start.month) - 1 - origen[1])
-        grp[tk] = "ym" if tk in TRG_YM else ("sub" if tk in TRG_SUB else "growth")
-
-        for modo in TRG_MODOS:
-            pol = _politica_fiscal(tk, modo, roc19a, roc_ici)
-            r_con = backtest.run_backtest(tk, start_date=start, initial_capital=_INDICE_CAPITAL,
-                                          drip=True, nra_rate=pol.rate, history=history,
-                                          roc_pct_by_year=pol.roc_pct_by_year)
-            valores_con = _mensualizar(r_con.daily["total_value"])
-            idx[modo][tk] = valores_con
-            _actualizar_last(valores_con)
-
-            # Sin DRIP para TODO el universo: desde que cualquier ticker puede ser
-            # fondo base, el toggle «Reinversión» tiene que tener datos para los 12.
-            r_sin = backtest.run_backtest(tk, start_date=start, initial_capital=_INDICE_CAPITAL,
-                                          drip=False, nra_rate=pol.rate, history=history,
-                                          roc_pct_by_year=pol.roc_pct_by_year)
-            valores_sin = _mensualizar(r_sin.daily["total_value"])
-            idx_sin[modo][tk] = valores_sin
-            _actualizar_last(valores_sin)
-            if tk not in precio_sin:
-                # El componente de precio NO depende de la politica fiscal: sin DRIP las
-                # acciones nunca cambian de numero, asi que `portfolio_value` es el mismo
-                # en los tres modos (la retencion y el reembolso del 1042-S solo mueven
-                # `cash_accum`/`roc_receivable`, nunca el precio de mercado ni las
-                # acciones). Basta una corrida por ticker, no una por modo.
-                precio_sin[tk] = _mensualizar(r_sin.daily["portfolio_value"])
-
-            # Tercera línea de "Sin DRIP": cosechar el efectivo hacia CMP_COSECHA_DESTINO.
-            # No aplica al propio destino (sería la misma línea) ni a un ticker sin
-            # dividendo (nada que rotar) ni cuando el destino no tiene TRI para este modo.
-            if (tk != CMP_COSECHA_DESTINO and tk not in sin_dividendos_set
-                    and modo in tri_por_modo):
-                serie_cosecha = _serie_cosecha(r_sin, tri_por_modo[modo])
-                if serie_cosecha is not None:
-                    valores_cosecha = _mensualizar(serie_cosecha)
-                    idx_cosecha[modo][tk] = valores_cosecha
-                    _actualizar_last(valores_cosecha)
-                    cosecha_usd[modo][tk] = _cosecha_usd(r_sin, serie_cosecha)
-
-    # Q5: «Con DRIP» en modo roc no se puede rebasar con una fórmula. `total_value` incluye
-    # `roc_receivable` (backtest.py:443), y con DRIP ese reembolso COMPRA ACCIONES cuando se
-    # cobra (backtest.py:414), así que la cuenta de quien compra nuevo en t0 diverge de la
-    # vieja durante todo el tramo posterior — no solo en t0. Probado en la spec Q5 §14: la
-    # dinámica del motor es homogénea de grado 1 en `(shares, receivable_by_year)`, luego
-    # `tot_viejo = tot_limpio + tot_receivable_pre_t0` por superposición, y ese segundo término
-    # exige el receivable POR AÑO y su fecha de reembolso. Ninguna fórmula de dos ni de tres
-    # términos lo cierra: la única forma exacta es correr el motor otra vez desde t0 con la
-    # cuenta limpia.
-    #
-    # Solo modo «roc»: en bruto y plano `roc_receivable` es 0, `tot[t0] == precio[t0]` y la
-    # fórmula de siempre ya es exacta (medido: 0.00 pp en las cuatro combinaciones). El guard
-    # `test_q5_bruto_y_plano_no_necesitan_idxdesde` vigila que eso siga siendo cierto.
-    #
-    # Solo los t0 que el componente puede pedir: `ventanaComun()` devuelve el máximo
-    # `incep` de los tickers en pantalla, así que t0 ∈ set(incep.values()) — 5 valores, no 46.
-    #
-    # Limitación preexistente que esto NO arregla: el índice es mensual, así que cuando t0 es
-    # el mes de incepción de OTRO ticker, ese ticker arranca en su día de incepción y los
-    # demás en el cierre de mes. Es aproximación de la rejilla mensual, no de Q5.
-    idx_desde: dict = {}
-    t0_candidatos = sorted(set(incep.values()))
-    for tk, hr in historias.items():
-        history = hr.history.sort_index()
-        pol = _politica_fiscal(tk, "roc", roc19a, roc_ici)
-        fecha_de_mes = _fecha_por_mes(history["Close"], origen)
-        for t0 in t0_candidatos:
-            # Las claves de `fecha_de_mes` son `str` (mismo juego que `_mensualizar_desde`);
-            # comparar con el `int` dejaría `idx_desde` vacío y la vista caería en silencio.
-            if t0 <= incep[tk] or str(t0) not in fecha_de_mes:
-                continue          # t0 == su propia incepción: la fórmula de hoy ya es exacta
-            r = backtest.run_backtest(tk, start_date=fecha_de_mes[str(t0)],
-                                      initial_capital=_INDICE_CAPITAL, drip=True,
-                                      nra_rate=pol.rate, history=history,
-                                      roc_pct_by_year=pol.roc_pct_by_year)
-            idx_desde.setdefault(tk, {})[str(t0)] = _mensualizar_desde(
-                r.daily["total_value"], origen)
-
-    # La línea de cosecha tampoco se rebasa con una fórmula, y en ningún modo. Restar
-    # `cosecha[t0]` deja dentro las unidades de destino compradas ANTES de t0: lo que esas
-    # unidades suben o bajan después se le apunta a quien compra en t0, que nunca las tuvo
-    # (y en «roc», también el reembolso de retenciones anteriores, que compra destino al
-    # cobrarse). Como en Q5, lo exacto es correr el motor desde t0 con la cuenta limpia y
-    # cosechar esa corrida; aquí en los tres modos, porque el arrastre es de unidades, no
-    # solo de la cuenta por cobrar. Mismos t0 que `idx_desde` y misma fecha real de arranque.
-    idx_cosecha_desde: dict = {modo: {} for modo in TRG_MODOS}
-    cosecha_usd_desde: dict = {modo: {} for modo in TRG_MODOS}
-    for tk, hr in historias.items():
-        modos_tk = [modo for modo in TRG_MODOS if tk in idx_cosecha[modo]]
-        if not modos_tk:
-            continue
-        history = hr.history.sort_index()
-        fecha_de_mes = _fecha_por_mes(history["Close"], origen)
-        for t0 in t0_candidatos:
-            if t0 <= incep[tk] or str(t0) not in fecha_de_mes:
-                continue          # desde su propia incepción la serie de siempre ya es exacta
-            for modo in modos_tk:
-                pol = _politica_fiscal(tk, modo, roc19a, roc_ici)
-                r = backtest.run_backtest(tk, start_date=fecha_de_mes[str(t0)],
-                                          initial_capital=_INDICE_CAPITAL, drip=False,
-                                          nra_rate=pol.rate, history=history,
-                                          roc_pct_by_year=pol.roc_pct_by_year)
-                serie = _serie_cosecha(r, tri_por_modo[modo])
-                if serie is None:
-                    continue
-                idx_cosecha_desde[modo].setdefault(tk, {})[str(t0)] = _mensualizar_desde(
-                    serie, origen)
-                cosecha_usd_desde[modo].setdefault(tk, {})[str(t0)] = _cosecha_usd(r, serie)
-
-    fuente = {tk: hr.source for tk, hr in historias.items()}
-    degradado = sorted(tk for tk, s in fuente.items() if s != "cache")
-    faltantes = sorted(t for t in TRG_UNIVERSO if t not in historias)
-
-    # Procedencia por ticker y año: qué cifra salió del cierre fiscal y cuál de la
-    # estimación 19(a). La UI la necesita para no seguir diciendo «avisos 19(a)» sobre un
-    # número que hoy sale del 1099 del fondo.
-    roc_fuente = {tk: {str(a): f for a, f in
-                       _roc_pct_by_year(tk, roc19a, roc_ici, con_fuente=True)[1].items()}
-                  for tk in historias}
-    roc_fuente = {tk: v for tk, v in roc_fuente.items() if v}
-
-    roc_ventana: dict = {}
-    for tk in TRG_YM:
-        info = roc19a.get(tk)
-        if not info:
-            continue
-        fechas = [str(r["date"]) for r in (info.get("per_distribution") or []) if r.get("date")]
-        if not fechas:
-            continue
-        roc_ventana[tk] = {
-            "min": min(fechas), "max": max(fechas),
-            "weighted_pct": info.get("weighted_pct"), "asof": info.get("asof"),
-        }
-
-    asof_candidatos = [hr.cache_asof for hr in historias.values() if hr.cache_asof]
-    asof = max(asof_candidatos) if asof_candidatos else datetime.date.today().isoformat()
-
-    return {
-        "origen": origen,
-        "last": last,
-        "base_defecto": "NVDY" if "NVDY" in historias else ancla,
-        "tasa_pct": round(_CMP_FLAT_RATE * 100.0),
-        "asof": asof,
-        "incep": incep,
-        "grp": grp,
-        "col": {tk: TRG_COLORES[tk] for tk in historias if tk in TRG_COLORES},
-        "idx": idx,
-        "idxDesde": idx_desde,
-        "idxSin": idx_sin,
-        "precioSin": precio_sin,
-        "fuente": fuente,
-        "degradado": degradado,
-        "faltantes": faltantes,
-        "roc19a": roc_ventana,
-        "rocFuente": roc_fuente,
-        "par": TRG_PARES,
-        "sin_dividendos": sin_dividendos,
-        "idxCosecha": idx_cosecha,
-        "cosechaUSD": cosecha_usd,
-        "idxCosechaDesde": idx_cosecha_desde,
-        "cosechaUSDDesde": cosecha_usd_desde,
-        "cosechaDestino": CMP_COSECHA_DESTINO,
-    }
 
 
 # Caso de estudio de «Método tradicional · La matriz» (Fase 3.3b) — el portafolio de la
@@ -2011,7 +1652,7 @@ def metodo_data() -> dict | None:
     (copiados a mano de la hoja fechada 5/1/2026, ya desfasados del yaml vivo) por
     cifras derivadas de `price_cache.load_history` + `backtest.run_backtest` — el mismo
     motor reconciliado al 0.013% contra el extracto real de IB (Fase 3.1) que ya usa
-    `comparacion_data`.
+    «Comparación».
 
     Por fila de `MET_CASO` (ticker/fecha de apertura/aporte — el caso de estudio fijo,
     ver docstring de `MET_CASO`), con capital inicial = `inv` y DRIP bruto (`nra_rate=0`,
@@ -2048,7 +1689,7 @@ def metodo_data() -> dict | None:
 
     Devuelve `None` si algún ticker del caso de estudio no cargó historia (ni caché ni
     yfinance en vivo): con solo 5 filas fijas, una faltante deja la lección incompleta —
-    a diferencia de `comparacion_data` (8 tickers, degrada individualmente), aquí no hay
+    a diferencia de `comparacion_series` (12 tickers, degrada individualmente), aquí no hay
     "universo parcial" que tenga sentido mostrar.
 
     Fase 3.3c (traspaso 2026-08-17) agrega los Bloques 3-5 del componente (Escalera,
@@ -2360,20 +2001,18 @@ class _PoliticaFiscal(typing.NamedTuple):
 def _politica_fiscal(ticker: str, modo: str, roc19a: dict, roc_ici: dict,
                      base_rate: float = _CMP_FLAT_RATE) -> _PoliticaFiscal:
     """Política fiscal de un escenario simulado, por modo. **Fuente única de los 3
-    escenarios en las CUATRO vistas que los dibujan**: las tablas de «La matriz»
-    (`metodo_data`), su 3ª gráfica (`metodo_serie_data`), «Comparación · Simulación»
-    (`comparacion_data`) y «Comparación · Real» (`trg_real_data`). Una sola política, un
-    solo modelo — Regla 3 del contrato (objeto fiscal único) aplicada al escudo ROC.
+    escenarios en las TRES vistas que los dibujan**: las tablas de «La matriz»
+    (`metodo_data`), su 3ª gráfica (`metodo_serie_data`) y «Comparación»
+    (`comparacion_series`). Una sola política, un solo modelo — Regla 3 del contrato (objeto fiscal único) aplicada al escudo ROC.
 
     `base_rate` es la retención al cobro antes del escudo. Por defecto el 30% de los
-    paneles pedagógicos; «Comparación · Real» pasa la del país declarado por el cliente
-    (`ui.estado.perfil_fiscal()`), que con tratado puede ser 10%. El ROC no depende de la
+    paneles pedagógicos; «Comparación» corre las de todos los países (`CMP_TASAS`) y elige la
+    del cliente. El ROC no depende de la
     tasa —es una propiedad de la distribución, no del inversor—, así que solo entra
     `rate`: por eso el parámetro se agregó aquí y no en `_roc_pct_by_year`.
 
     Se llamaba `_met_politica` mientras solo servía a «La matriz»; el prefijo se cayó al
-    migrar «Comparación · Simulación», y «Comparación · Real» entró el mismo día
-    (2026-08-21). Con eso ya no queda en el repo ninguna vista que meta el escudo DENTRO
+    migrar «Comparación» (2026-08-21). Con eso ya no queda en el repo ninguna vista que meta el escudo DENTRO
     de la tasa (`_tasa_efectiva_neta`, hoy solo cifra reportada).
     Meter el escudo en la tasa asume que aplica al cobro —el dinero nunca sale del fondo—;
     aquí «roc» retiene el 30% completo al cobro y devuelve el ROC más tarde, que es lo que
@@ -2381,7 +2020,7 @@ def _politica_fiscal(ticker: str, modo: str, roc19a: dict, roc_ici: dict,
     y con el signo cambiando por fondo (MSTY +28.9%, NFLY −1.8%); en el universo de
     «Comparación», de −18.7 pp (TSLY) a +28.0 pp (MSTY). Ver `backtest.run_backtest`.
 
-    **Alcance: completo.** Las cuatro vistas que dibujan escenarios fiscales pasan por
+    **Alcance: completo.** Las tres vistas que dibujan escenarios fiscales pasan por
     aquí. El otro motor —`logic.build_drip_comparison_series` /
     `build_roc_aware_withholding` / `build_total_return_series`, que metía el escudo dentro
     de la tasa— se quedó sin consumidor vivo el 2026-08-21 y se borró el mismo día. El guard
@@ -2403,11 +2042,11 @@ def metodo_serie_data() -> dict | None:
     Cada curva es la SUMA de las 5 posiciones de `MET_CASO` valoradas al cierre de cada
     mes; cada posición sale de `backtest.run_backtest(..., history=...)` sobre el caché
     de precio — ninguna llamada a yfinance en runtime, mismo motor reconciliado al 0.013%
-    contra el extracto real de IB que ya alimentan `metodo_data` y `comparacion_data`.
+    contra el extracto real de IB que ya alimentan `metodo_data` y `comparacion_series`.
 
     **Decisión metodológica.** Los 3 escenarios se SIMULAN evento a evento con
     `_politica_fiscal` —el objeto fiscal único, compartido con las tablas y con
-    «Comparación · Simulación»— y el motor la aplica al cobrar cada distribución. Con DRIP
+    «Comparación»— y el motor la aplica al cobrar cada distribución. Con DRIP
     eso significa que un escenario retenido reinvierte MENOS dinero, compra MENOS acciones
     y por lo tanto COMPONE distinto: el efecto fiscal es multiplicativo en el tiempo, no un
     descuento al final.
@@ -2456,9 +2095,8 @@ def metodo_serie_data() -> dict | None:
             asof_candidatos.append(hr.cache_asof)
 
     # El origen del eje X es la apertura MÁS TEMPRANA del caso de estudio, no la más
-    # tardía: a diferencia de `comparacion_data` —que renormaliza cada serie contra su
-    # propia incepción y necesita una ventana común para que los porcentajes sean
-    # comparables— aquí el eje son dólares de UNA cartera, y recortar el arranque
+    # tardía: a diferencia de `comparacion_series` —donde todos los fondos arrancan el
+    # mismo día para que las cifras sean comparables— aquí el eje son dólares de UNA cartera, y recortar el arranque
     # borraría 14 meses de historia que sí ocurrieron.
     inicios = {c["t"]: pd.Timestamp(c["start"]) for c in MET_CASO}
     primero = min(inicios.values())
@@ -2971,9 +2609,9 @@ VIG_RUTAS = {
     "viaje": {"cat": "dividendos", "vista": "viaje", "con_etf": True,
               "etiqueta": "Dividendos",
               "que": "El recorrido de cada dólar: tu bolsillo, el impuesto, el DRIP y el efectivo."},
-    "real": {"cat": "comparacion", "vista": "real", "con_etf": False,
-             "etiqueta": "Comparación › Real",
-             "que": "Tu fondo contra ETFs de crecimiento, con dividendos reinvertidos y datos reales."},
+    "real": {"cat": "comparacion", "vista": "comparacion", "con_etf": False,
+             "etiqueta": "Comparación",
+             "que": "$100 en tu fondo contra $100 en otros, con tu retención y cuánto reinviertes."},
     "impuestos": {"cat": "impuestos", "vista": "impuestos", "con_etf": False,
                   "etiqueta": "Impuestos",
                   "que": "Qué parte del pago es ROC, cuánto te retienen y qué puede volver."},

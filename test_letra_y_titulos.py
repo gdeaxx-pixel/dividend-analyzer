@@ -58,8 +58,7 @@ def _regla(texto, selector):
     return m.group(1)
 
 
-_TITULOS = [(c, sel) for c in ("cashflow.html", "comparacion.html", "comparacion_real.html",
-                                "hoja.html", "metodo.html", "metodo_real.html", "metodologia.html")
+_TITULOS = [(c, sel) for c in ("cashflow.html", "hoja.html", "metodo.html", "metodo_real.html", "metodologia.html")
             for sel in (".soon-title", ".cmp-title")] + [("impuestos_v2.html", ".imp-title")]
 
 

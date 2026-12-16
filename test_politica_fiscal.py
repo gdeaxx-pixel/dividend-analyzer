@@ -12,7 +12,7 @@ disfrazada de limpieza: el concepto sigue vivo, solo cambió de dueño.
 **Qué cubre cada carril, para no volver a dejar un hueco así:**
   - la aritmética del mapeo (este archivo);
   - que la política llegue al motor sin diluirse (`test_un_solo_motor_fiscal.py`,
-    `test_comparacion_data.py` — espías sobre `run_backtest`);
+    `test_comparacion_unida.py` — espías sobre `run_backtest`);
   - que las dos vistas que la consumen no diverjan (`test_un_solo_motor_fiscal.py`).
 """
 import os
