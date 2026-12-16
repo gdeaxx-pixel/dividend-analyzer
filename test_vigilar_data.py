@@ -85,7 +85,7 @@ def test_reglas_gravedad_y_orden():
     assert [r["clave"] for r in d["rutas"]] == ["real", "impuestos", "metodo"]
 
     assert [(f["clave"], f["tip"]["ruta"]) for f in dest["flags"]] == [
-        ("precio", "Comparación › Real"),
+        ("precio", "Comparación"),
         ("cubre", None),
         ("roc", "Impuestos"),
         ("yield", "Método tradicional › La matriz"),
@@ -379,7 +379,7 @@ def test_el_modal_abre_la_explicacion_del_punto_tocado():
     assert out["abrir01"]["rows"] == 3
     assert out["abrir01"]["go"] == ""
 
-    assert out["abrir00"]["go"] == "Estúdialo en Comparación › Real"
+    assert out["abrir00"]["go"] == "Estúdialo en Comparación"
     # 3 filas, no 6: `llenar` vacía la tabla entre aperturas.
     assert out["abrir00"]["rows"] == 3
 

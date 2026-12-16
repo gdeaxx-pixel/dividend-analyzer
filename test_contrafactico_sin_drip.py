@@ -5,7 +5,7 @@ la fila «Sin DRIP» de `metodo.html` lo sumaba sobre `r.max`, que sale de la co
 DRIP. La fila mezclaba dos mundos contrafácticos: le cobraba a las acciones que nunca se
 compraron los dividendos que nunca pagaron. Medido: $165,780 contra $67,307 reales
 (2.46x), total de la tabla inflado 2.25x, y el veredicto DRIP-vs-efectivo invertido en
-NVDY y TSLY — contradiciendo el hallazgo que `test_comparacion_data.py` protege
+NVDY y TSLY — contradiciendo el hallazgo que `test_comparacion_unida.py` protege
 explícitamente («en TSLY el DRIP gana»).
 
 **Por qué la suite no lo cazó, y qué cambia aquí.** Los 562 tests previos verificaban cada
@@ -103,7 +103,7 @@ class TestMonotonicidadFiscal:
     barato, con $1,121 todavía fuera como cuenta por cobrar. La retención funcionó como un
     retiro forzoso de un activo en colapso.
 
-    Es el mismo patrón que el repo ya protege en `test_comparacion_data.py` («NAV cayendo ⇒
+    Es el mismo patrón que el repo ya protege en `test_comparacion_unida.py` («NAV cayendo ⇒
     el efectivo gana» es FALSO): manda la trayectoria, no el destino. Aquí la versión
     fiscal — «más impuesto ⇒ peor resultado» también es falso cuando hay reinversión.
     Añadir esa aserción convertiría una casualidad de mercado en invariante y rompería el
@@ -316,7 +316,7 @@ class TestVeredictoDerivado:
         assert plano.final_total_value < bruto.final_total_value
 
     def test_el_veredicto_por_ticker_no_es_unanime(self, datos):
-        """La lección correcta —y la que `test_comparacion_data.py` ya protege— es que la
+        """La lección correcta —y la que `test_comparacion_unida.py` ya protege— es que la
         caída del precio NO decide sola: manda la trayectoria. Si algún día los 5 fondos
         cayeran del mismo lado, el copy derivado lo dirá, pero hoy el contraejemplo tiene
         que existir, porque es la mitad de la lección."""

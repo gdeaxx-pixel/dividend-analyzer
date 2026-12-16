@@ -39,6 +39,7 @@ import html
 import streamlit as st
 
 import logic
+from ui import estado
 
 CAT_CLAVE = "detalle"
 CAT_LABEL = "Portafolios"
@@ -258,6 +259,23 @@ def _notas_total_cuenta(d: dict) -> str:
     return '<p class="vd-cuenta-nota">' + " ".join(frases) + "</p>"
 
 
+def _aviso_tratado(resultados: dict) -> None:
+    """Primero de «Lo que toca vigilar»: su país tiene tratado y el bróker le retiene de más.
+    Solo sale si pasa, y el botón lleva a Impuestos, donde está el detalle por fondo."""
+    from ui.adapters import aviso_tratado_data
+
+    d = aviso_tratado_data(resultados, estado.perfil_fiscal())
+    if d is None:
+        return
+    texto = d["texto"].replace("W-8BEN", "<span>W-8BEN</span>")
+    with st.container(key="vd_aviso_tratado", horizontal=True, vertical_alignment="center",
+                      gap="medium"):
+        st.markdown(f'<p class="vd-avi"><b>{d["titulo"]}</b>{texto}</p>',
+                    unsafe_allow_html=True, width="stretch")
+        st.button("Ver en Impuestos", key="vd_aviso_tratado_ir", width="content",
+                  on_click=_ir_a_ruta, args=("impuestos", "impuestos", None))
+
+
 def render_portafolios(resultados: dict, tema: str = "Claro") -> None:
     if not resultados:
         st.markdown('<span class="vd-badge">Portafolios</span>', unsafe_allow_html=True)
@@ -268,6 +286,7 @@ def render_portafolios(resultados: dict, tema: str = "Claro") -> None:
     _render_total_cuenta(resultados)
     classify_map = logic.classify_tickers(list(resultados.keys()))
     mode_a, _mode_b = _tus_dos_portafolios(resultados, classify_map, tema)
+    _aviso_tratado(resultados)
     _portafolio_dividendos(resultados, mode_a)
 
 
@@ -282,6 +301,20 @@ def render_vista(vista: str, ruta) -> None:
 
 
 ESTILOS_HEREDADAS = """
+        .st-key-vd_aviso_tratado {
+          border-left: 4px solid var(--warn); padding: 12px 16px;
+          background: color-mix(in srgb, var(--warn) 10%, var(--panel));
+        }
+        [data-testid="stMarkdownContainer"] p.vd-avi {
+          font-size: 13.5px; line-height: 1.5; color: var(--ink-2); margin: 0;
+        }
+        p.vd-avi b { display: block; font-size: 14.5px; color: var(--ink); }
+        p.vd-avi span { white-space: nowrap; }
+        .st-key-vd_aviso_tratado [data-testid="stMarkdownContainer"] { margin-bottom: 0; }
+        .st-key-vd_aviso_tratado .stButton > button {
+          background: var(--panel) !important; border: 1px solid var(--accent) !important;
+          color: var(--accent) !important;
+        }
         [data-testid="stMarkdownContainer"] p.vd-pregunta {
           font-size: 15px; color: var(--ink); margin: 0; line-height: 1.4;
         }

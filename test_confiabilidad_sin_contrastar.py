@@ -1,16 +1,16 @@
-"""«Alta» exige que algo se haya comparado; el 30 % sin país se rotula como supuesto.
+"""«Alta» exige que algo se haya comparado.
 
 Tres caminos daban «Confiabilidad alta» sin que ninguna fuente confirmara nada: un 1042-S
 sin dividendos que cruzar, un reporte de ingresos que no toca ninguna posición y un fondo
-sin precios. Ahora dicen «Sin contrastar». Y Comparación, sin país declarado, dice que el
-30 % es la tasa máxima supuesta.
+sin precios. Ahora dicen «Sin contrastar». (Que Comparación diga que el 30 % es la tasa general
+cuando no hay país declarado se vigila en `test_comparacion_componente.py`.)
 """
 import pandas as pd
 import pytest
 
 from ui import componentes, validacion
 from ui import estado
-from ui.adapters import cobertura_data, trg_real_data
+from ui.adapters import cobertura_data
 from ui.validacion import (SIN_CONTRASTAR, _puntuacion_acertividad, clase_nivel,
                            hay_alertas, nivel_confiabilidad)
 
@@ -219,69 +219,3 @@ def test_cada_nivel_tiene_su_regla_de_estilo():
         assert f".vd-val-score-{clase_nivel(nivel)} .vd-val-score-etiqueta" \
             in validacion.ESTILOS_VALIDACION, nivel
     assert " " not in clase_nivel(SIN_CONTRASTAR)
-
-
-# --- Comparación: el 30 % sin país -------------------------------------------------------
-
-_LEER_NOTAS = "() => document.getElementById('cmpNotes').textContent"
-
-
-@pytest.fixture(scope="module")
-def notas():
-    sync_api = pytest.importorskip("playwright.sync_api")
-    from test_logic import _trg_real_fake_frames, _trg_real_patch
-    try:
-        pw = sync_api.sync_playwright().start()
-        nav = pw.chromium.launch()
-    except Exception as error:
-        pytest.skip(f"Chromium no disponible: {error}")
-    parche = pytest.MonkeyPatch()
-    try:
-        _trg_real_patch(parche, _trg_real_fake_frames())
-        montado = []
-        parche.setattr(componentes, "_montar", lambda html, alto: montado.append(html))
-        out = {}
-        for clave, tasa, pais in (("sin_pais", 30.0, None), ("con_pais", 10.0, "México")):
-            datos = trg_real_data({"MSTY": {"market_value": 500}}, tasa_pct=tasa, pais=pais)
-            componentes.render_comparacion_real(datos, "Claro")
-            pagina = nav.new_page(viewport={"width": 1100, "height": 1400})
-            errores = []
-            pagina.on("pageerror", lambda e: errores.append(str(e)))
-            pagina.set_content("<!doctype html>" + montado[-1])
-            pagina.wait_for_timeout(300)
-            out[clave] = (pagina.evaluate(_LEER_NOTAS), errores)
-            pagina.close()
-        return out
-    finally:
-        parche.undo()
-        nav.close()
-        pw.stop()
-
-
-def test_la_nota_de_tasa_supuesta_sin_navegador():
-    """Sin Chromium las dos pruebas de abajo se saltan; esto vigila el texto y la llamada."""
-    import shutil
-    if shutil.which("node") is None:
-        pytest.skip("node ausente")
-    from test_comparacion_render import _HTML_REAL, _correr_js, _extraer_funcion_de
-    fn = _extraer_funcion_de(_HTML_REAL, "notaTasaSupuesta")
-    nota = _correr_js(fn, {}, 0, "{t: notaTasaSupuesta(30)}")["t"]
-    assert "usan el 30%, la tasa máxima" in nota and "Tasa supuesta:" in nota
-    with open(_HTML_REAL, encoding="utf-8") as f:
-        assert f.read().count(
-            "if (!DATA.pais) parts.push(notaTasaSupuesta(DATA.tasa_pct));") == 1
-
-
-def test_sin_pais_el_30_se_dice_que_es_supuesto(notas):
-    texto, errores = notas["sin_pais"]
-    assert errores == []
-    assert "Tasa supuesta: no has declarado tu país de residencia" in texto
-    assert "usan el 30%, la tasa máxima" in texto
-    assert "Tu tasa:" not in texto
-
-
-def test_con_pais_no_se_habla_de_tasa_supuesta(notas):
-    texto, errores = notas["con_pais"]
-    assert errores == []
-    assert "Tasa supuesta" not in texto
-    assert "Tu tasa: 10% por tu residencia declarada (México)" in texto

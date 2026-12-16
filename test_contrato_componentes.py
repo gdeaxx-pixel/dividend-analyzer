@@ -1,10 +1,10 @@
 """El contrato «el demo genera el componente»: dónde sigue vivo y dónde ya no.
 
-Seis componentes (`cashflow`, `comparacion`, `comparacion_real`, `hoja`, `metodo`,
-`metodologia`) nacieron generados desde el demo del artifact y abrían con un banner que
+Cuatro componentes (`cashflow`, `hoja`, `metodo`, `metodologia`) nacieron generados desde el demo del artifact y abrían con un banner que
 decía «GENERADO POR … NO EDITAR A MANO. Fuente: el demo del artifact». Dejó de ser cierto
 cuando las fases 3.3a/3.3b los cablearon a `{{DATA_JSON}}`: desde entonces se mantienen a
-mano, el demo ya no es su fuente, y regenerarlos borraría el cableado a datos reales.
+mano, el demo ya no es su fuente, y regenerarlos borraría el cableado a datos reales. (Los dos
+de Comparación eran de este grupo; el 2026-12-15 los reemplazó uno solo, escrito a mano.)
 
 Un banner que miente es peor que no tener banner: invita justo al accidente que dice
 prevenir. Estos tests fijan las dos mitades de la reparación —el texto retirado y el
@@ -25,8 +25,8 @@ BASE = os.path.dirname(__file__)
 COMPONENTES = os.path.join(BASE, "ui", "componentes")
 TOOLS = os.path.join(BASE, "tools")
 
-# Los seis cuyo contrato murió al cablearlos a datos vivos.
-DESARMADOS = ["cashflow", "comparacion", "comparacion_real", "hoja", "metodo", "metodologia"]
+# Los cuatro cuyo contrato murió al cablearlos a datos vivos.
+DESARMADOS = ["cashflow", "hoja", "metodo", "metodologia"]
 # Los dos que siguen generándose de verdad. `metodo_real` lo genera su propio extractor
 # (el panel y el script son del extractor, no del demo) y `design_system` deriva taxonomía
 # y tokens del demo. Los dos pasan `--check`, y ese es justo el punto.

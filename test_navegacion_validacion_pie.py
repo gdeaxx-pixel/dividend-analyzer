@@ -38,8 +38,8 @@ def _ruta(cat, vista):
 
 def test_siguiente_desde_dividendos_igual_que_desde_largo():
     hab = {"largo": ["SCHB"], "dividendos": ["MSTY"]}
-    assert chrome.paso_siguiente(_ruta("largo", "viaje"), hab) == ("comparacion", "simulacion")
-    assert chrome.paso_siguiente(_ruta("dividendos", "viaje"), hab) == ("comparacion", "simulacion")
+    assert chrome.paso_siguiente(_ruta("largo", "viaje"), hab) == ("comparacion", "comparacion")
+    assert chrome.paso_siguiente(_ruta("dividendos", "viaje"), hab) == ("comparacion", "comparacion")
 
 
 def test_numero_de_paradas_no_cambia():

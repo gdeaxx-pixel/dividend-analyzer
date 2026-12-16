@@ -1,6 +1,6 @@
 """D1 de la propuesta de interfaz (2026-10-30): un solo formato de cifras en dólares.
 
-La misma cifra salía distinta según la sección: Cash flow, Impuestos, las dos Comparaciones y
+La misma cifra salía distinta según la sección: Cash flow, Impuestos, Comparación y
 la Hoja escribían «−$8412.30» y «$1847.06»; Portafolios, Vigilar y Método tradicional, «$8,412.30».
 Ahora todas llevan separador de miles y dos decimales. Solo cambia el formato: el número es el
 mismo que daba `toFixed(2)`.
@@ -52,7 +52,6 @@ _CASOS = [
     ("impuestos_v2.html", ("money",), "money",
      [(1847.06, "$1,847.06"), (-1234.5, "−$1,234.50"), (0.4, "$0.40"), (None, "$0.00")]),
     ("comparacion.html", ("cvUsd",), "cvUsd", [(12345.678, "$12,345.68"), (-5, "−$5.00")]),
-    ("comparacion_real.html", ("cvUsd",), "cvUsd", [(12345.678, "$12,345.68"), (-5, "−$5.00")]),
     ("hoja.html", ("miles", "money", "signed"), "signed",
      [(1234.5, "+$1,234.50"), (-98765.4, "−$98,765.40")]),
 ]

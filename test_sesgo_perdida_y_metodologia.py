@@ -6,7 +6,7 @@ usuario siempre iba perdiendo: `Math.abs()` sin signo, clases de color
 `"he-loss"`/`"dn"`/`"s-loss"` hardcodeadas y verbos ("perdiste", "se destruyeron", "la
 caída del precio", "eso es lo que el mercado se llevó") que no seguían el dato. Con una
 posición ganadora, la UI mentía. Estos tests son ESTRUCTURALES — mismo patrón que
-`test_metodo_data.py`/`test_comparacion_data.py`: no hay motor JS en el harness de
+`test_metodo_data.py`/`test_comparacion_unida.py`: no hay motor JS en el harness de
 Python, así que lo que se protege es que la condicional exista en el código fuente, no
 su ejecución. La ejecución (ambos signos, luz verde y roja, claro y oscuro) se verificó
 en vivo en el navegador — con datos reales (`?demo=ib`, NVDY: `MERCADO` negativo pero

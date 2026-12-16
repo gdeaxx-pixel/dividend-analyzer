@@ -66,9 +66,9 @@ def test_pulsarlo_abre_esa_vista():
 
 
 def test_dentro_de_una_seccion_pasa_a_la_vista_de_al_lado():
-    at = _app(_vd_resultados=_RESULTADOS, vd_categoria="comparacion", vd_vista="real")
+    at = _app(_vd_resultados=_RESULTADOS, vd_categoria="metodo", vd_vista="matriz2")
     _siguiente(at).click().run()
-    assert at.session_state["_ruta"] == ("comparacion", "simulacion")
+    assert at.session_state["_ruta"] == ("metodo", "matriz")
 
 
 def test_la_ultima_vista_no_ofrece_siguiente():
@@ -108,11 +108,17 @@ def test_sin_vista_de_ejemplo_al_lado_no_hay_etiqueta():
     assert _origen(at) == "", "«Con tus datos» donde no hay nada que distinguir"
 
 
-@pytest.mark.parametrize("vista, texto", [("real", "Con tus datos"),
-                                          ("simulacion", "Caso de ejemplo")])
+@pytest.mark.parametrize("vista, texto", [("matriz2", "Con tus datos"),
+                                          ("matriz", "Caso de ejemplo")])
 def test_donde_conviven_las_dos_cada_una_se_nombra(vista, texto):
-    at = _app(_vd_resultados=_RESULTADOS, vd_categoria="comparacion", vd_vista=vista)
+    at = _app(_vd_resultados=_RESULTADOS, vd_categoria="metodo", vd_vista=vista)
     assert texto in _origen(at)
+
+
+def test_comparacion_dice_ella_misma_que_caso_muestra():
+    """El caso puede cambiar dentro del componente: una etiqueta fija de la app mentiría."""
+    for estado in ({}, {"_vd_resultados": _RESULTADOS}):
+        assert _origen(_app(vd_categoria="comparacion", **estado)) == ""
 
 
 def test_sin_archivo_todo_sigue_diciendo_caso_de_ejemplo():

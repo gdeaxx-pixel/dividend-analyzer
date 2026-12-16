@@ -14,12 +14,13 @@ import streamlit as st
 import logic
 from ui import estado, heredadas, impuestos, nav, riesgo
 from ui.adapters import (ROC_FRASE_CARGA, DatosIncompletos, _tiene_datos, cashflow_data,
-                         comparacion_data, diagnosticar_bloqueo, hoja_data, metodo_data,
+                         comparacion_cliente, comparacion_data, comparacion_pcts,
+                         comparacion_series, diagnosticar_bloqueo, hoja_data, metodo_data,
                          metodo_real_data, metodo_serie_data, roc_salud_data,
-                         salud_nav_data, trg_real_data, verificar_identidades)
+                         salud_nav_data, verificar_identidades)
 from ui.chrome import Ruta, render_placeholder
-from ui.componentes import (render_cashflow, render_comparacion, render_comparacion_real,
-                            render_hoja, render_metodo, render_metodo_real,
+from ui.componentes import (render_cashflow, render_comparacion, render_hoja,
+                            render_metodo, render_metodo_real,
                             render_metodologia, render_rail, render_roc,
                             HUECO_ROC_VISTA, TAM_ROC_ENCABEZADO, roc_de_vista)
 from ui.validacion import render_validacion_datos
@@ -312,30 +313,72 @@ def render_salud_nav(ruta: Ruta) -> None:
                 st.markdown(parrafo)
 
 
-def render_comparacion_simulacion(ruta: Ruta) -> None:
-    """«Comparación · Simulación» (Total Return Graph, Fase 3.3a). No depende del
-    portafolio del usuario — vive fuera del wizard —, así que a diferencia de
-    `render_trg_real` no hay `_resultados()` que esperar. `comparacion_data` sí baja
-    historia (del caché de precio, casi nunca de red — ver `ui.adapters.comparacion_data`),
-    así que se cachea en la sesión con el mismo criterio que `_resultados()`: recalcularlo
-    en cada rerun del rail sería lento sin motivo, sobre datos que no cambian por sesión.
-    """
-    if st.session_state.get("_vd_comparacion_data") is None:
-        st.session_state["_vd_comparacion_data"] = comparacion_data()
-    datos = st.session_state["_vd_comparacion_data"]
+_CLAVE_PAIS_COMPARACION = "vd_cmp_pais"
+_PAIS_SIN_ELEGIR = "Elige tu país"
+# Cada cuánto se vuelve a pedir la historia de un fondo que no cargó.
+_ESPERA_COMPARACION = 300
+
+
+def _comparacion_series(pcts: tuple) -> dict | None:
+    """Las corridas de «Comparación», una vez por sesión y por juego de porcentajes: son del
+    mercado, no del cliente, y cuestan segundos. Si faltó algún fondo se reintenta pasados
+    unos minutos, que es lo que la vista le dice al cliente."""
+    guardado = st.session_state.get("_vd_comparacion")
+    if guardado and guardado["pcts"] == pcts:
+        completo = guardado["series"] is not None and not guardado["series"]["faltantes"]
+        if completo or _ahora() < guardado["hasta"]:
+            return guardado["series"]
+    with st.spinner("Preparando la comparación…"):
+        series = comparacion_series(pcts)
+    st.session_state["_vd_comparacion"] = {
+        "pcts": pcts, "series": series, "hasta": _ahora() + _ESPERA_COMPARACION}
+    return series
+
+
+def _pedir_pais_comparacion() -> None:
+    """Sin país declarado la vista no sabe qué retención le toca al cliente. Va fuera del
+    componente: un clic dentro del iframe no puede declarar nada en la sesión."""
+    from ui.carga import _sugerir_pais
+
+    perfil = estado.perfil_fiscal()
+    if perfil["rate_declared"]:
+        return
+    opciones = [_PAIS_SIN_ELEGIR] + list(logic.NRA_COUNTRY_RATES)
+    estado.reflejar_en_selector(_CLAVE_PAIS_COMPARACION, opciones, _PAIS_SIN_ELEGIR)
+    nota, selector = st.columns([1.5, 1], vertical_alignment="center")
+    with nota:
+        st.markdown(
+            '<p class="vd-nota"><b>¿En qué país pagas impuestos?</b> Dínoslo y verás tu caso. '
+            f"Mientras tanto usamos {logic.NRA_DEFAULT_RATE:.0f}%, la tasa general.</p>",
+            unsafe_allow_html=True)
+    with selector:
+        st.selectbox("Tu país", opciones, key=_CLAVE_PAIS_COMPARACION,
+                     on_change=estado.declarar_desde_selector,
+                     args=(_CLAVE_PAIS_COMPARACION, _PAIS_SIN_ELEGIR),
+                     label_visibility="collapsed")
+        _sugerir_pais(perfil)
+
+
+def render_vista_comparacion(ruta: Ruta) -> None:
+    """«Comparación», la vista única: $100 en tu fondo contra $100 en otros. Con archivo abre
+    en el caso del cliente (sus fondos, su retención, cuánto reinvierte); sin archivo, en el
+    de ejemplo. Todo lo demás se elige dentro del componente, que ya trae cada corrida."""
+    cliente = comparacion_cliente(_resultados(), estado.perfil_fiscal())
+    if cliente is not None:
+        _pedir_pais_comparacion()
+    datos = comparacion_data(_comparacion_series(comparacion_pcts(cliente)), cliente)
     if datos is None:
-        st.warning("No se pudo cargar la historia de precios (ni caché ni yfinance en "
-                  "vivo) — inténtalo de nuevo en unos minutos.")
+        st.warning("No pudimos cargar los precios de los fondos. "
+                   "Inténtalo de nuevo en unos minutos.")
         return
     render_comparacion(datos, ruta.tema)
 
 
 def render_metodo_tradicional(ruta: Ruta) -> None:
     """«Método tradicional» (las 5 sub-vistas de `nav.MET_ORDER`). Como
-    `render_comparacion_simulacion`, no depende del portafolio del usuario — es el caso
-    de estudio fijo de la clase de Greco — así que `metodo_data()` (que sí baja historia,
-    del caché casi siempre) se cachea en la sesión con el mismo criterio que
-    `_vd_comparacion_data`.
+    las corridas de «Comparación», no depende del portafolio del usuario — es el caso de
+    estudio fijo de la clase de Greco — así que `metodo_data()` (que sí baja historia, del
+    caché casi siempre) se cachea en la sesión.
     """
     if st.session_state.get("_vd_metodo_data") is None:
         st.session_state["_vd_metodo_data"] = metodo_data()
@@ -356,12 +399,10 @@ def render_metodo_tradicional(ruta: Ruta) -> None:
 def render_matriz2(ruta: Ruta) -> None:
     """«Matriz 2» — las cuatro lecciones de «La matriz» sobre el portafolio real del
     CSV cargado (traspaso 2026-08-17). Nombrada distinto a `ui.componentes.
-    render_metodo_real` a propósito, mismo motivo que `render_trg_real`/
-    `render_comparacion_real`: dos módulos no pueden compartir nombre de función sin
+    render_metodo_real` a propósito: dos módulos no pueden compartir nombre de función sin
     que el import de uno choque con la definición del otro.
 
-    Sin CSV cargado, la vista no se dibuja (Decisión 5 del traspaso) — mismo patrón que
-    `render_trg_real`.
+    Sin CSV cargado, la vista no se dibuja (Decisión 5 del traspaso).
     """
     resultados = _resultados()
     if not resultados:
@@ -377,42 +418,6 @@ def render_matriz2(ruta: Ruta) -> None:
         return
 
     render_metodo_real(datos, ruta.tema)
-
-
-def render_trg_real(ruta: Ruta) -> None:
-    """Total Return Graph con datos reales — el mismo componente del artifact que
-    Comparación · Simulación (`ui/componentes/comparacion_real.html`, derivado de
-    `comparacion.html` por `tools/extract_comparacion_real.py`), alimentado con el
-    índice real que calcula `ui.adapters.trg_real_data` sobre `price_cache` +
-    `backtest.run_backtest` (mapa-datos.md § 5; hasta el 2026-08-21 era
-    `logic.build_drip_comparison_series`, retirada). Sin badge/título/lede propios: el panel del componente ya trae los suyos
-    (mismo patrón que Comparación · Simulación) — duplicarlos aquí dejaría dos
-    encabezados.
-
-    El componente no calcula nada: `ui.adapters.trg_real_data` entrega el índice
-    crudo de los 8 tickers × 3 modos fiscales sobre la ventana completa, y `series()`
-    (JS) renormaliza al fondo base que el usuario elija dentro del iframe, sin rerun
-    de Streamlit — decisión 3 del traspaso 2026-08-10.
-    """
-    resultados = _resultados()
-    if not resultados:
-        st.info("Carga tu CSV para ver esta gráfica con datos reales.")
-        return
-
-    # Antes: `st.session_state.get("proj_country")` — una clave que ningún widget vivo
-    # escribía (el selector usaba `vd_her_proj_country`), así que `pais` siempre salía None
-    # y esta vista corría a 30% para todo el mundo. El perfil ahora tiene un dueño único.
-    perfil = estado.perfil_fiscal()
-    pais = perfil["country"]
-    tasa_pct = perfil["rate_pct"] if perfil["rate_declared"] else logic.NRA_DEFAULT_RATE
-
-    datos = trg_real_data(resultados, tasa_pct, pais)
-    if datos is None:
-        st.warning("No se pudo descargar la serie de precios del fondo base — "
-                  "inténtalo de nuevo en unos minutos.")
-        return
-
-    render_comparacion_real(datos, ruta.tema)
 
 
 def render_vista(ruta: Ruta) -> None:
@@ -460,12 +465,8 @@ def render_vista(ruta: Ruta) -> None:
             render_salud_nav(ruta)
             return
     if ruta.categoria == "comparacion":
-        if ruta.vista == "simulacion":
-            render_comparacion_simulacion(ruta)
-            return
-        if ruta.vista == "real":
-            render_trg_real(ruta)
-            return
+        render_vista_comparacion(ruta)
+        return
     if ruta.categoria == "metodo" and ruta.vista == "matriz2":
         render_matriz2(ruta)
         return

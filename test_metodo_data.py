@@ -7,7 +7,7 @@ este PR). Esta fase deriva `div`/`tot`/`val`/`ult` de cada fila con
 `price_cache.load_history` + `backtest.run_backtest` (el motor reconciliado al 0.013% contra
 el extracto real de IB en la Fase 3.1) y lee `ROC_19A` de `logic.load_roc_19a()`.
 
-A diferencia de `test_comparacion_data.py` (Fase 3.3a), aquí NO hay un `last`/ground-truth
+A diferencia de `test_comparacion_unida.py` (precios congelados), aquí NO hay un `last`/ground-truth
 de retorno fijo que pinear: `metodo_data()` corre hasta HOY (se auto-refresca con el caché
 semanal), así que las cifras se mueven cada semana por diseño. Lo que se protege es la
 FORMA y las INVARIANTES matemáticas — no un número puntual que cambiaría solo y rompería
