@@ -41,22 +41,22 @@ CHPY:
   dividend_corrections:
   - '2026-11-10: 0.413 -> 0.0'
 SCHB:
-  generated_at: '2026-12-13'
+  generated_at: '2026-12-19'
   start: '2022-11-23'
-  end: '2026-12-11'
-  rows: 1016
+  end: '2026-12-18'
+  rows: 1021
   dividends_source: yfinance
 XLK:
-  generated_at: '2026-12-13'
+  generated_at: '2026-12-19'
   start: '2022-11-23'
-  end: '2026-12-11'
-  rows: 1016
+  end: '2026-12-18'
+  rows: 1021
   dividends_source: yfinance
 SMH:
-  generated_at: '2026-12-13'
+  generated_at: '2026-12-19'
   start: '2022-11-23'
-  end: '2026-12-11'
-  rows: 1016
+  end: '2026-12-18'
+  rows: 1021
   dividends_source: yfinance
 NFLY:
   generated_at: '2026-12-13'
@@ -74,28 +74,28 @@ YMAX:
   dividend_corrections:
   - '2026-11-10: 0.027 -> 0.0'
 NVDA:
-  generated_at: '2026-12-13'
+  generated_at: '2026-12-19'
   start: '2022-11-23'
-  end: '2026-12-11'
-  rows: 1016
+  end: '2026-12-18'
+  rows: 1021
   dividends_source: yfinance
 TSLA:
-  generated_at: '2026-12-13'
+  generated_at: '2026-12-19'
   start: '2022-11-23'
-  end: '2026-12-11'
-  rows: 1016
+  end: '2026-12-18'
+  rows: 1021
   dividends_source: yfinance
 COIN:
-  generated_at: '2026-12-13'
+  generated_at: '2026-12-19'
   start: '2022-11-23'
-  end: '2026-12-11'
-  rows: 1016
+  end: '2026-12-18'
+  rows: 1021
   dividends_source: yfinance
 MSTR:
-  generated_at: '2026-12-13'
+  generated_at: '2026-12-19'
   start: '2022-11-23'
-  end: '2026-12-11'
-  rows: 1016
+  end: '2026-12-18'
+  rows: 1021
   dividends_source: yfinance
 PLTY:
   generated_at: '2026-12-13'
@@ -106,14 +106,14 @@ PLTY:
   dividend_corrections:
   - '2026-10-01: 0.289 -> 0.2294'
 QYLD:
-  generated_at: '2026-12-13'
+  generated_at: '2026-12-19'
   start: '2022-11-23'
-  end: '2026-12-11'
-  rows: 1016
+  end: '2026-12-18'
+  rows: 1021
   dividends_source: yfinance
 SVOL:
-  generated_at: '2026-12-13'
+  generated_at: '2026-12-19'
   start: '2022-11-23'
-  end: '2026-12-11'
-  rows: 1016
+  end: '2026-12-18'
+  rows: 1021
   dividends_source: yfinance
