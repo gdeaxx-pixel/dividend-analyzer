@@ -162,6 +162,25 @@ def parse_distribuciones_oficiales(html) -> pd.Series:
     return pd.Series(dtype=float)
 
 
+def _que_llego(html, ticker: str) -> str:
+    """Qué trae la página cuando falta la tabla: tamaño, tablas y sus cabeceras. Sin esto el
+    log no separa un bloqueo al runner de una página que cambió (corrida 50516321569 del
+    19-dic-2026: ocho fondos sin tabla y ningún rastro de qué se recibió)."""
+    html = html or ""
+    tablas = BeautifulSoup(html, "html.parser").find_all("table")
+    cabeceras = []
+    for tabla in tablas[:6]:
+        fila = tabla.find("tr")
+        celdas = [c.get_text(" ", strip=True) for c in fila.find_all(["th", "td"])] if fila else []
+        cabeceras.append(" | ".join(celdas[:6])[:80])
+    texto = f"{len(html)} caracteres, {len(tablas)} tabla(s)"
+    if cabeceras:
+        texto += " con cabeceras [" + "] [".join(cabeceras) + "]"
+    if roc._challenge_hint(html, ticker):
+        texto += "; parece un desafío anti-bot"
+    return texto
+
+
 def fetch_oficial(ticker: str) -> pd.Series:
     """Distribuciones oficiales de `ticker` desde su página de YieldMax, con el fetch HTTP
     plano de `fetch_roc_19a` (la tabla viene en el HTML; el chromium headless lo bloquean en
@@ -171,10 +190,11 @@ def fetch_oficial(ticker: str) -> pd.Series:
     for intento in range(1, roc.RETRIES + 1):
         time.sleep(roc.FUND_DELAY)
         try:
-            serie = parse_distribuciones_oficiales(roc.fetch_plain_html(url))
+            html = roc.fetch_plain_html(url)
+            serie = parse_distribuciones_oficiales(html)
             if not serie.empty:
                 return serie
-            motivo = "la página no trae la tabla de distribuciones"
+            motivo = f"la página no trae la tabla de distribuciones: {_que_llego(html, ticker)}"
         except Exception as e:
             motivo = e
         if intento < roc.RETRIES:

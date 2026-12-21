@@ -40,7 +40,12 @@ tabla oficial (desde el 2026-10-30; yfinance había copiado la distribución del
 del 1-oct). En el log, `no se pudo contrastar con la tabla oficial de YieldMax (…)`:
 
 - `sin tabla oficial de distribuciones` → la página no cargó o cambió; mismo diagnóstico que el
-  aviso 1 (si `refresh-roc-19a.yml` también falló ese sábado, es la página).
+  aviso 1 (si `refresh-roc-19a.yml` también falló ese sábado, es la página). Desde el
+  2026-12-21 el log dice qué llegó (`N caracteres, M tabla(s) con cabeceras […]`): 0 tablas o
+  «desafío anti-bot» es un bloqueo al runner; tablas sin la de distribuciones, la página
+  llegó a medias; la tabla con una cabecera de otro nombre, la página cambió y toca el parser.
+  El 19-dic-2026 (corrida 50516321569) falló para los ocho fondos y no quedó ese rastro; el
+  refresco de ROC de 14 minutos antes, con las mismas versiones, había leído bien las páginas.
 - `el contraste pide N cambios (máximo 3)` → no se aplicó nada. Comparar a mano las fechas que
   lista contra `https://yieldmaxetfs.com/our-etfs/<ticker>/`: si yfinance de verdad trae tantas
   filas mal, se sube `MAX_CORRECCIONES` en un PR; si no, el parser leyó mal la tabla.
@@ -48,6 +53,18 @@ del 1-oct). En el log, `no se pudo contrastar con la tabla oficial de YieldMax (
 
 Las correcciones aplicadas quedan en `dividend_corrections` de `_meta.yaml`: si una fecha
 reaparece cada sábado, yfinance sigue con su error y el cache con el dato oficial.
+
+**Un refresco a medias no se publica (desde el 2026-12-21).** Antes de commitear, el flujo
+corre `tools/cache_parejo.py`. Si los parquets no terminan todos el mismo día, el paso sale en
+rojo con `::error::el caché no termina el mismo día: N símbolo(s) al … y atrasados …`, el
+aviso de Telegram añade «No se publico nada» y `main` sigue con el caché anterior, entero. La
+suite tampoco corre: no hay dato nuevo en `main`. Antes se publicaba lo que hubiera: el
+19-dic-2026 `d750671` dejó ocho fondos YieldMax en el 11-dic y nueve símbolos en el 18-dic, y
+`tools/mapa_riesgo.py` se niega a calcular con un caché así.
+
+Qué hacer: resolver lo del símbolo atrasado (arriba) y volver a lanzar el flujo, que escribe
+en `main`: `gh workflow run refresh-price-cache.yml`. Un fondo que cierra y deja de cotizar
+frena el refresco entero hasta que salga de `TICKERS` y se borre su parquet, en un PR.
 
 ## 3. «🔴 el refresco automático dejó la suite en rojo sobre main»
 

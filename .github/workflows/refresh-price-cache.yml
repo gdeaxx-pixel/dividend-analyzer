@@ -42,9 +42,16 @@ jobs:
         # sale roja y dispara el aviso de Telegram; un ticker nuevo sin cache previo que falla
         # es solo un warning (ver fetch_price_cache.py).
 
+      # Un simbolo que falla conserva su cache previo y los demas avanzan. Publicado asi, los
+      # fondos quedan detras de sus acciones y tools/mapa_riesgo.py se niega a calcular
+      # (19-dic-2026, corrida 50516321569: d750671 dejo ocho fondos YieldMax en el 11-dic y
+      # nueve simbolos en el 18-dic). La comprobacion va primero y con ella en rojo este paso
+      # termina sin commitear: main sigue con el cache anterior, entero.
       - name: Commitear si cambio
+        id: publicar
         if: always()
         run: |
+          python tools/cache_parejo.py
           git add knowledge/price_cache/
           if git diff --cached --quiet; then
             echo "Sin cambios en knowledge/price_cache/."
@@ -72,9 +79,11 @@ jobs:
       # `test_credito_no_cuenta_lo_que_el_broker_devuelve` (usa un fixture sintético
       # versionado). Alcanza para disparar el aviso, pero un verde en CI NO significa que la
       # suite completa esté verde — eso sigue pidiendo una corrida local.
+      # Si el paso de arriba no publico, main no cambio y no hay dato fresco que probar: correr
+      # la suite aqui avisaria de un rojo «sobre main» que main no tiene.
       - name: Correr la suite sobre el dato fresco
         id: suite
-        if: always()
+        if: always() && steps.publicar.outcome == 'success'
         continue-on-error: true    # avisa, no bloquea: el dato fresco ya está commiteado
         run: |
           pip install pytest
@@ -114,6 +123,10 @@ jobs:
         run: |
           if [ -z "$TOKEN" ] || [ -z "$CHAT" ]; then echo "Sin secrets de Telegram, omito."; exit 0; fi
           RUN="https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          MSG="⚠️ <b>Dividend Analyzer</b>: el refresco del cache de precios fallo para un ticker que ya tenia datos (¿yfinance cambio algo?). Revisa fetch_price_cache.py. Run: ${RUN}"
+          PUBLICADO=""
+          if [ "${{ steps.publicar.outcome }}" != "success" ]; then
+            PUBLICADO=" No se publico nada: main sigue con el cache anterior."
+          fi
+          MSG="⚠️ <b>Dividend Analyzer</b>: el refresco del cache de precios fallo para un ticker que ya tenia datos (¿yfinance cambio algo?).${PUBLICADO} Revisa fetch_price_cache.py. Run: ${RUN}"
           curl -s -X POST "https://api.telegram.org/bot${TOKEN}/sendMessage" \
             -d chat_id="${CHAT}" -d parse_mode=HTML --data-urlencode "text=${MSG}" >/dev/null

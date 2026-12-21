@@ -195,6 +195,54 @@ def test_tres_cambios_se_aplican_y_cuatro_se_rechazan_enteros():
     assert (yf[yf > 0] == 0.2).all(), "la serie de entrada no se toca"
 
 
+# ── fetch_oficial: qué deja dicho cuando la página no trae la tabla ─────────────────────
+# El 19-dic-2026 (corrida 50516321569) ocho fondos se quedaron sin contrastar y el log solo
+# decía «la página no trae la tabla»: no se pudo saber qué había llegado.
+
+def _pagina(monkeypatch, html):
+    pedidas = []
+    monkeypatch.setattr(fpc.time, "sleep", lambda segundos: None)
+    monkeypatch.setattr(fpc.roc, "fetch_plain_html", lambda url: pedidas.append(url) or html)
+    return pedidas
+
+
+def _motivo_sin_tabla(monkeypatch, html):
+    pedidas = _pagina(monkeypatch, html)
+    with pytest.raises(RuntimeError) as fallo:
+        fpc.fetch_oficial("MSTY")
+    assert len(pedidas) == fpc.roc.RETRIES, "se rinde tras los reintentos, no antes"
+    return str(fallo.value)
+
+
+def test_fetch_oficial_devuelve_la_tabla_al_primer_intento(monkeypatch):
+    pedidas = _pagina(monkeypatch, HTML_MSTY)
+    serie = fpc.fetch_oficial("MSTY")
+    assert serie[pd.Timestamp("2026-10-01")] == 0.3111 and len(serie) == 7
+    assert pedidas == ["https://yieldmaxetfs.com/our-etfs/msty/"]
+
+
+def test_sin_la_tabla_dice_cuanto_llego_y_que_tablas_traia(monkeypatch):
+    solo_rendimientos = HTML_MSTY.split('<table class="distributions-table">')[0]
+    motivo = _motivo_sin_tabla(monkeypatch, solo_rendimientos)
+    assert (f"la página no trae la tabla de distribuciones: {len(solo_rendimientos)} caracteres, "
+            f"1 tabla(s) con cabeceras [Fund Ticker | 1 Month | YTD]") in motivo
+    assert "desafío" not in motivo
+
+
+def test_con_la_columna_renombrada_se_ve_el_nombre_nuevo(monkeypatch):
+    renombrada = HTML_MSTY.replace("<th>EX DATE</th>", "<th>EX-DIVIDEND DATE</th>")
+    motivo = _motivo_sin_tabla(monkeypatch, renombrada)
+    assert "2 tabla(s)" in motivo
+    assert "[DISTRIBUTION PER SHARE | DECLARED DATE | EX-DIVIDEND DATE | RECORD DATE" in motivo
+
+
+def test_ante_un_desafio_anti_bot_lo_dice(monkeypatch, capsys):
+    desafio = "<html><head><title>Just a moment...</title></head><body></body></html>"
+    motivo = _motivo_sin_tabla(monkeypatch, desafio)
+    assert f"{len(desafio)} caracteres, 0 tabla(s); parece un desafío anti-bot" in motivo
+    assert "MSTY: el HTML recibido parece challenge anti-bot" in capsys.readouterr().err
+
+
 # ── main(): qué se escribe ──────────────────────────────────────────────────────────────
 
 def _hist_msty():
