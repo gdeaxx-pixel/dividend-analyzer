@@ -269,7 +269,7 @@ def main(argv):
 
     meta = _load_yaml(META_PATH)
     splits_out = _load_yaml(SPLITS_PATH)
-    today = dt.date.today().isoformat()
+    today = dt.datetime.now(dt.timezone.utc).date().isoformat()   # UTC, como lo lee price_cache
 
     regressions, failures = [], []
     for tk in tickers:

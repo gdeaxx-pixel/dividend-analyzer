@@ -72,7 +72,9 @@ def _cache_age_days(asof_iso: Optional[str]) -> Optional[int]:
         asof = dt.date.fromisoformat(str(asof_iso))
     except (TypeError, ValueError):
         return None
-    return (dt.date.today() - asof).days
+    # `generated_at` lo fecha el refresco en UTC. Restarle la fecha local daba -1 cuando el
+    # refresco corría de noche en América, y con edad negativa el caché nunca vencía.
+    return (dt.datetime.now(dt.timezone.utc).date() - asof).days
 
 
 def _slice_by_date(df: pd.DataFrame, start, end) -> pd.DataFrame:
