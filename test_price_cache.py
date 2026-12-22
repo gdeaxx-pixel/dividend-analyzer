@@ -440,3 +440,82 @@ def test_el_cache_real_no_tiene_ningun_close_nulo():
         if "Close" in d.columns and d["Close"].isna().any():
             malos.append((os.path.basename(f), int(d["Close"].isna().sum())))
     assert not malos, f"parquets con Close nulo: {malos}"
+
+
+# ── La edad del caché se mide con un solo reloj (2026-12-21) ────────────────────────────
+#
+# El refresco de GitHub fecha `generated_at` con su día, que es UTC, y `_cache_age_days` le
+# restaba la fecha local. Relanzado el lunes 21-dic a las 20:19 de Bogotá (01:19 UTC del 22),
+# el caché quedó fechado «mañana»: edad -1, y `-1 <= max_staleness_days=-1` lo daba por
+# fresco. Las dos pruebas de arriba que fuerzan «vencido» con -1 salían rojas en local hasta
+# la medianoche y verdes en GitHub. Aquí el reloj va fijo, así que no dependen de la hora.
+
+import types                                             # noqa: E402
+
+_NOCHE_EN_AMERICA = (dt.datetime(2026, 12, 22, 1, 20, tzinfo=dt.timezone.utc), -5)
+_MADRUGADA_EN_ASIA = (dt.datetime(2026, 12, 21, 20, 0, tzinfo=dt.timezone.utc), 9)
+
+
+def _fijar_reloj(monkeypatch, instante_utc, horas_de_la_maquina):
+    """Fija el reloj de `price_cache` y de `fetch_price_cache` en `instante_utc`, visto desde
+    una máquina a `horas_de_la_maquina` de UTC. Devuelve (día local, día UTC)."""
+    zona = dt.timezone(dt.timedelta(hours=horas_de_la_maquina))
+    local = instante_utc.astimezone(zona)
+
+    class Fecha(dt.date):
+        @classmethod
+        def today(cls):
+            return local.date()
+
+    class Momento(dt.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return instante_utc.astimezone(tz) if tz else local.replace(tzinfo=None)
+
+    falso = types.SimpleNamespace(date=Fecha, datetime=Momento, timezone=dt.timezone,
+                                  timedelta=dt.timedelta)
+    monkeypatch.setattr(pc, "dt", falso)
+    monkeypatch.setattr(fpc, "dt", falso)
+    return local.date(), instante_utc.date()
+
+
+@pytest.mark.parametrize("instante_utc, horas", [_NOCHE_EN_AMERICA, _MADRUGADA_EN_ASIA])
+def test_la_edad_del_cache_se_mide_con_el_dia_utc(monkeypatch, instante_utc, horas):
+    """Un caché fechado con el día UTC de ahora tiene edad 0 en cualquier zona: ni -1 donde
+    todavía es ayer ni +1 donde ya es mañana."""
+    dia_local, dia_utc = _fijar_reloj(monkeypatch, instante_utc, horas)
+    assert dia_local != dia_utc, "el caso solo sirve si la máquina y UTC están en días distintos"
+    assert pc._cache_age_days(dia_utc.isoformat()) == 0
+
+
+@pytest.mark.parametrize("instante_utc, horas", [_NOCHE_EN_AMERICA, _MADRUGADA_EN_ASIA])
+def test_el_refresco_fecha_el_cache_con_el_dia_utc(monkeypatch, tmp_path, instante_utc, horas):
+    """Los dos extremos usan el mismo reloj: lo que escribe `fetch_price_cache.main` lo lee
+    `price_cache` con edad 0, corra donde corra el refresco."""
+    dia_local, dia_utc = _fijar_reloj(monkeypatch, instante_utc, horas)
+    rc, guardado = _correr_main(monkeypatch, tmp_path, _hist([10.0, 11.0, 12.0]))
+    assert rc == 0 and guardado is not None
+    with open(tmp_path / "_meta.yaml", encoding="utf-8") as fh:
+        fechado = yaml.safe_load(fh)["TEST"]["generated_at"]
+    assert fechado == dia_utc.isoformat() != dia_local.isoformat()
+    assert pc._cache_age_days(fechado) == 0
+
+
+def test_un_cache_fechado_manana_para_esta_maquina_vence_igual(monkeypatch):
+    """El caso del 21-dic sin esperar a la noche: el caché real, visto desde una máquina que
+    aún va un día por detrás de su `generated_at`, cuenta como vencido con
+    `max_staleness_days=-1` y cae al respaldo cuando la red falla."""
+    _require_cache("MSTY")
+    generado = dt.date.fromisoformat(str(pc.cache_coverage()["MSTY"]["generated_at"]))
+    instante = dt.datetime(generado.year, generado.month, generado.day, 1, 20,
+                           tzinfo=dt.timezone.utc)
+    dia_local, _ = _fijar_reloj(monkeypatch, instante, -5)
+    assert dia_local == generado - dt.timedelta(days=1)
+
+    def _boom(*args, **kwargs):
+        raise RuntimeError("red caida (simulado)")
+
+    monkeypatch.setattr(pc.bt, "fetch_history", _boom)
+    result = pc.load_history("MSTY", start="2024-02-22", max_staleness_days=-1)
+    assert result.source == "cache_stale_fallback"
+    assert result.stale is True
