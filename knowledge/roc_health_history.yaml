@@ -101,6 +101,10 @@ AMDY:
   price_cagr: 3.9
   roc_pct: 54.5
   verdict: accounting
+- date: '2026-12-26'
+  price_cagr: -8.8
+  roc_pct: 54.8
+  verdict: mixed
 AMZY:
 - date: '2026-06-27'
   price_cagr: -35.4
@@ -202,6 +206,10 @@ AMZY:
   price_cagr: -23.1
   roc_pct: 53.5
   verdict: destructive
+- date: '2026-12-26'
+  price_cagr: -22.9
+  roc_pct: 55.1
+  verdict: destructive
 APLY:
 - date: '2026-10-31'
   price_cagr: -14.3
@@ -231,6 +239,10 @@ APLY:
   price_cagr: -15.2
   roc_pct: 64.6
   verdict: destructive
+- date: '2026-12-26'
+  price_cagr: -14.4
+  roc_pct: 65.8
+  verdict: destructive
 CHPY:
 - date: '2026-12-05'
   price_cagr: -15.8
@@ -243,6 +255,10 @@ CHPY:
 - date: '2026-12-19'
   price_cagr: -6.6
   roc_pct: 59.6
+  verdict: destructive
+- date: '2026-12-26'
+  price_cagr: -13.8
+  roc_pct: 61.0
   verdict: destructive
 CONY:
 - date: '2026-06-27'
@@ -345,6 +361,10 @@ CONY:
   price_cagr: -77.0
   roc_pct: 50.5
   verdict: mixed
+- date: '2026-12-26'
+  price_cagr: -76.0
+  roc_pct: 51.7
+  verdict: mixed
 DISO:
 - date: '2026-06-27'
   price_cagr: -33.9
@@ -382,6 +402,10 @@ GDXY:
 - date: '2026-12-19'
   price_cagr: -50.6
   roc_pct: 93.3
+  verdict: destructive
+- date: '2026-12-26'
+  price_cagr: -51.9
+  roc_pct: 93.2
   verdict: destructive
 GOOY:
 - date: '2026-06-27'
@@ -484,6 +508,10 @@ GOOY:
   price_cagr: -35.6
   roc_pct: 51.1
   verdict: destructive
+- date: '2026-12-26'
+  price_cagr: -36.4
+  roc_pct: 52.5
+  verdict: destructive
 JPMO:
 - date: '2026-06-27'
   price_cagr: -17.3
@@ -585,6 +613,10 @@ JPMO:
   price_cagr: null
   roc_pct: 52.5
   verdict: insufficient
+- date: '2026-12-26'
+  price_cagr: null
+  roc_pct: 52.7
+  verdict: insufficient
 LFGY:
 - date: '2026-10-31'
   price_cagr: -57.2
@@ -614,6 +646,10 @@ LFGY:
   price_cagr: -53.0
   roc_pct: 61.4
   verdict: destructive
+- date: '2026-12-26'
+  price_cagr: -53.5
+  roc_pct: 60.7
+  verdict: destructive
 MRNY:
 - date: '2026-10-31'
   price_cagr: 138.4
@@ -642,6 +678,10 @@ MRNY:
 - date: '2026-12-19'
   price_cagr: 134.2
   roc_pct: 56.1
+  verdict: accounting
+- date: '2026-12-26'
+  price_cagr: 124.7
+  roc_pct: 57.5
   verdict: accounting
 MSFO:
 - date: '2026-06-27'
@@ -742,6 +782,10 @@ MSFO:
   verdict: destructive
 - date: '2026-12-19'
   price_cagr: -32.9
+  roc_pct: 92.0
+  verdict: destructive
+- date: '2026-12-26'
+  price_cagr: -32.8
   roc_pct: 92.0
   verdict: destructive
 MSTY:
@@ -845,6 +889,10 @@ MSTY:
   price_cagr: -81.3
   roc_pct: 65.5
   verdict: destructive
+- date: '2026-12-26'
+  price_cagr: -80.1
+  roc_pct: 64.6
+  verdict: destructive
 NFLY:
 - date: '2026-06-27'
   price_cagr: -57.2
@@ -945,6 +993,10 @@ NFLY:
 - date: '2026-12-19'
   price_cagr: -53.2
   roc_pct: 55.4
+  verdict: destructive
+- date: '2026-12-26'
+  price_cagr: -51.7
+  roc_pct: 54.8
   verdict: destructive
 NVDY:
 - date: '2026-06-27'
@@ -1047,6 +1099,10 @@ NVDY:
   price_cagr: -46.9
   roc_pct: 47.3
   verdict: mixed
+- date: '2026-12-26'
+  price_cagr: -50.7
+  roc_pct: 47.8
+  verdict: mixed
 PLTY:
 - date: '2026-06-27'
   price_cagr: -59.1
@@ -1148,6 +1204,10 @@ PLTY:
   price_cagr: -38.4
   roc_pct: 54.8
   verdict: destructive
+- date: '2026-12-26'
+  price_cagr: -40.6
+  roc_pct: 56.3
+  verdict: destructive
 PYPY:
 - date: '2026-10-31'
   price_cagr: -47.3
@@ -1175,6 +1235,10 @@ PYPY:
   verdict: destructive
 - date: '2026-12-19'
   price_cagr: -43.0
+  roc_pct: 93.2
+  verdict: destructive
+- date: '2026-12-26'
+  price_cagr: -42.6
   roc_pct: 93.2
   verdict: destructive
 SNOY:
@@ -1205,6 +1269,10 @@ SNOY:
 - date: '2026-12-19'
   price_cagr: -32.4
   roc_pct: 58.2
+  verdict: destructive
+- date: '2026-12-26'
+  price_cagr: -32.5
+  roc_pct: 59.2
   verdict: destructive
 TSLY:
 - date: '2026-06-27'
@@ -1307,6 +1375,10 @@ TSLY:
   price_cagr: -51.2
   roc_pct: 49.6
   verdict: destructive
+- date: '2026-12-26'
+  price_cagr: -52.1
+  roc_pct: 48.1
+  verdict: destructive
 TSMY:
 - date: '2026-10-31'
   price_cagr: -17.7
@@ -1335,6 +1407,10 @@ TSMY:
 - date: '2026-12-19'
   price_cagr: -22.9
   roc_pct: 63.8
+  verdict: destructive
+- date: '2026-12-26'
+  price_cagr: -28.3
+  roc_pct: 65.2
   verdict: destructive
 ULTY:
 - date: '2026-10-31'
@@ -1365,6 +1441,10 @@ ULTY:
   price_cagr: -49.8
   roc_pct: 77.0
   verdict: destructive
+- date: '2026-12-26'
+  price_cagr: -51.3
+  roc_pct: 76.6
+  verdict: destructive
 XOMO:
 - date: '2026-10-31'
   price_cagr: 0.9
@@ -1393,6 +1473,10 @@ XOMO:
 - date: '2026-12-19'
   price_cagr: -16.6
   roc_pct: 58.4
+  verdict: destructive
+- date: '2026-12-26'
+  price_cagr: -16.0
+  roc_pct: 59.4
   verdict: destructive
 YMAG:
 - date: '2026-06-27'
@@ -1495,6 +1579,10 @@ YMAG:
   price_cagr: -32.4
   roc_pct: 53.2
   verdict: destructive
+- date: '2026-12-26'
+  price_cagr: -32.9
+  roc_pct: 53.0
+  verdict: destructive
 YMAX:
 - date: '2026-06-27'
   price_cagr: -42.7
@@ -1595,4 +1683,8 @@ YMAX:
 - date: '2026-12-19'
   price_cagr: -39.5
   roc_pct: 49.0
+  verdict: destructive
+- date: '2026-12-26'
+  price_cagr: -40.6
+  roc_pct: 48.3
   verdict: destructive
