@@ -146,6 +146,8 @@ def test_cada_ventanita_cabe_en_lo_que_se_ve(nombre):
         assert 0 <= c["arriba"] and c["abajo"] <= caso["ventana"], (
             f"{quien}: sale en {c['arriba']:.0f}..{c['abajo']:.0f} de una ventana de {caso['ventana']}")
         assert 0 <= c["y"] and c["y"] + c["alto"] <= caso["iframe"], f"{quien}: el iframe la recorta"
+        if caso["empieza"] <= 0 and caso["empieza"] + caso["iframe"] >= caso["ventana"]:
+            assert abs(c["arriba"] + c["abajo"] - caso["ventana"]) <= 1, f"{quien}: no queda centrada"
 
 
 @_node
