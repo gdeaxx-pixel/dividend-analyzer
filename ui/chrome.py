@@ -890,6 +890,8 @@ _ESTILOS = """
            invisibles sobre el fondo del tema oscuro. */
         [data-testid="stWidgetLabel"] p { color: var(--ink-2); }
         [data-testid="stTooltipIcon"] svg { stroke: var(--ink-mut) !important; }
+        /* `st.metric` tampoco sigue al tema: las dos cifras del aviso del W-8BEN daban 1.06:1. */
+        [data-testid="stMetricLabel"] p, [data-testid="stMetricValue"] p { color: var(--ink); }
 
         .vd-badge {
           display: inline-block; font-family: var(--font-mono); font-size: 11px;

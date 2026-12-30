@@ -570,16 +570,32 @@
       + '<p class="imp-modal-title" id="' + id + '-title">' + esc(title) + '</p>'
       + cuerpo + '</div></div>';
   }
+  /* El iframe mide lo que su contenido, así que «centrado en la pantalla» hay que calcularlo
+     contra la ventana de la app, no contra este documento (mismo cálculo que Comparación). */
+  function abrirModal(modal) {
+    var box = modal.querySelector(".imp-modal-box"), top = 20;
+    modal.classList.add("open"); box.scrollTop = 0;
+    try {
+      var fe = window.frameElement;
+      if (fe) {
+        var r = fe.getBoundingClientRect(), vh = fe.ownerDocument.defaultView.innerHeight;
+        box.style.maxHeight = Math.min(vh - 40, window.innerHeight - 40) + "px";
+        top = Math.max(20, -r.top + Math.max(20, (vh - box.offsetHeight) / 2));
+        top = Math.max(20, Math.min(top, window.innerHeight - box.offsetHeight - 20));
+        modal.style.alignItems = "flex-start"; modal.style.paddingTop = top + "px";
+      }
+    } catch (e) {}
+    modal.querySelector(".imp-modal-close").focus({ preventScroll: true });
+  }
   function wireModal(id, triggerSel) {
     var modal = document.getElementById(id);
     var closeBtn = document.getElementById(id + "-close");
     if (!modal || !closeBtn || !modal.classList || !modal.addEventListener) return;
     var trig = (typeof document.querySelectorAll === "function")
       ? document.querySelectorAll(triggerSel) : [];
-    function abrir() { modal.classList.add("open"); closeBtn.focus(); }
     function cerrar() { modal.classList.remove("open"); }
     for (var i = 0; i < trig.length; i++) {
-      trig[i].addEventListener("click", function (e) { e.stopPropagation(); abrir(); });
+      trig[i].addEventListener("click", function (e) { e.stopPropagation(); abrirModal(modal); });
     }
     closeBtn.addEventListener("click", cerrar);
     modal.addEventListener("click", function (e) { if (e.target === modal) cerrar(); });
@@ -1002,15 +1018,8 @@
       if (s) { globalThis.__impSelect(s.getAttribute("data-sel")); return; }
       if (t.closest("#impReset")) { pinned = null; if (!sinRetencion) renderDona(); return; }
       var tip = t.closest("[data-tip]");
-      if (tip) {
-        var mid = "modal-" + tip.getAttribute("data-tip");
-        var m = document.getElementById(mid);
-        if (m && m.classList) {
-          m.classList.add("open");
-          var c = document.getElementById(mid + "-close");
-          if (c && c.focus) c.focus();
-        }
-      }
+      var m = tip && document.getElementById("modal-" + tip.getAttribute("data-tip"));
+      if (m) abrirModal(m);
     });
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape") {
