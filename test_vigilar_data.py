@@ -291,14 +291,14 @@ var _all = [];
 function _mk(tag) {
   var self = {
     tagName: tag, children: [], _attrs: {}, _classes: [], textContent: "",
-    hidden: false,
+    hidden: false, style: {},
     appendChild: function (c) { self.children.push(c); c.parentNode = self; return c; },
     removeChild: function (c) { var i = self.children.indexOf(c); if (i >= 0) self.children.splice(i, 1); return c; },
     setAttribute: function (k, v) { self._attrs[k] = String(v); },
     getAttribute: function (k) { return (k in self._attrs) ? self._attrs[k] : null; },
     addEventListener: function () {},
     focus: function () {},
-    scrollIntoView: function () {}
+    querySelector: function () { return _mk("div"); }
   };
   Object.defineProperty(self, "firstChild", {
     get: function () { return self.children.length ? self.children[0] : null; }
@@ -325,6 +325,7 @@ function _sel(sel) {
   return _all.filter(function (n) { return n._classes.indexOf("flag") >= 0 && _attrSel(n, sel); });
 }
 globalThis.window = globalThis;
+globalThis.addEventListener = function () {};
 globalThis.document = {
   getElementById: function (id) { if (!store[id]) store[id] = _mk("div"); return store[id]; },
   createElement: function (t) { return _mk(t); },
