@@ -580,7 +580,7 @@
       if (fe) {
         var r = fe.getBoundingClientRect(), vh = fe.ownerDocument.defaultView.innerHeight;
         box.style.maxHeight = Math.min(vh - 40, window.innerHeight - 40) + "px";
-        top = Math.max(20, -r.top + Math.max(20, (vh - box.offsetHeight) / 2));
+        top = -r.top + Math.max(20, (vh - box.offsetHeight) / 2);
         top = Math.max(20, Math.min(top, window.innerHeight - box.offsetHeight - 20));
         modal.style.alignItems = "flex-start"; modal.style.paddingTop = top + "px";
       }
