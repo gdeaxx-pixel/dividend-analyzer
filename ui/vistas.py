@@ -189,9 +189,10 @@ def render_aviso_retencion(stats: dict, ticker: str) -> None:
         st.warning(f"**Revisa tu W-8BEN.** {diag['label']}")
         if diag["gap_w8ben"] > 0.01 or diag["refund_roc"] > 0.01:
             c1, c2 = st.columns(2)
-            c1.metric("Vuelve solo (ROC)", f"${diag['refund_roc']:,.2f}",
-                      help="Se reclasifica en el cierre anual del bróker: IB devuelve entre "
-                           "enero y marzo, Schwab entre junio y septiembre.")
+            c1.metric("Puede volver solo (ROC)", f"${diag['refund_roc']:,.2f}",
+                      help="Tu bróker puede devolverlo hasta mediados de marzo del año "
+                           "siguiente. Si no te llegó, te toca reclamarlo al IRS con el "
+                           "1040-NR.")
             c2.metric("No vuelve solo (W-8BEN)", f"${diag['gap_w8ben']:,.2f}",
                       help="Retención por encima de tu tratado. Hay que presentar el "
                            "W-8BEN y reclamar lo cobrado de más con el 1040-NR.")

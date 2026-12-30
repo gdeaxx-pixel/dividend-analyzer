@@ -7,7 +7,8 @@ Tres capas:
    `impuestos.render_vista` normaliza la clave. Auditan el cableado Python.
 2. CONSECUENCIA — se EJECUTA el `<script>` del componente en Node con un `document`
    de juguete y se mira el DOM resultante: la dona dibuja la fase que toca, el
-   veredicto sale del dato, las barras comparten escala, la franja marca los meses.
+   veredicto sale del dato, las barras comparten escala, el plazo de la devolución es
+   uno solo.
    Gate del repo: cada guard muere con SU mutante (ver `test_gate_*` y los mutantes
    documentados en la spec U2 §6/§7).
 3. INVENTARIO — ninguna frase de las 5 vistas de `origin/main` desaparece al mudarse
@@ -19,6 +20,7 @@ La aritmética la siguen pineando `test_vista_impuestos.py` (por datos, no por
 marcado) — U2 §7 › 7: no re-pinear.
 """
 import copy
+import html as htmllib
 import json
 import os
 import re
@@ -521,8 +523,7 @@ def test_el_adapter_publica_grupo_con_el_criterio_de_classify_tickers():
     from ui.adapters import impuestos_data
     resultados = _res_minimo()
     resultados["SCHB"] = dict(_res_minimo()["MSTY"])
-    datos = impuestos_data(resultados, logic.build_fiscal_profile("Colombia"), [],
-                           broker="schwab")
+    datos = impuestos_data(resultados, logic.build_fiscal_profile("Colombia"), [])
     por_ticker = {f["ticker"]: f for f in datos["fondos"]}
     esperado = logic.classify_tickers(["MSTY", "SCHB"])
     for t, f in por_ticker.items():
@@ -542,13 +543,13 @@ def test_grupo_no_mueve_ni_una_cifra(monkeypatch):
     resultados["SCHB"] = dict(_res_minimo()["MSTY"])
     perfil = logic.build_fiscal_profile("Colombia")
 
-    base = impuestos_data(resultados, perfil, [], broker=None)
+    base = impuestos_data(resultados, perfil, [])
     assert {f["ticker"]: f["grupo"] for f in base["fondos"]} == \
         {"MSTY": "mode_a", "SCHB": "mode_b"}
 
     monkeypatch.setattr(logic, "classify_tickers",
                         lambda tickers: {str(t).upper(): "mode_skip" for t in tickers})
-    mutado = impuestos_data(resultados, perfil, [], broker=None)
+    mutado = impuestos_data(resultados, perfil, [])
 
     def _sin_grupo(d):
         d = json.loads(json.dumps(d, sort_keys=True, default=str))
@@ -643,7 +644,7 @@ _VER_FIXTURES = {
     "sin_pais": ("warn", "Falta tu residencia fiscal para saber si te retuvieron de más."),
     "parcial": ("warn", "no podemos decir cuánto sobra"),
     "gap": ("coral", "Te retuvieron $80.00 — te tocaban $210.23."),
-    "solo_roc": ("warn", "Todo el exceso vuelve solo."),
+    "solo_roc": ("warn", "Todo el exceso puede volver."),
     "justo": ("cash", "Te retuvieron $210.23, justo lo que te tocaba."),
     "de_menos": ("warn", "Te retuvieron $80.00 — menos de los $210.23 que te tocaban."),
 }
@@ -862,20 +863,36 @@ def _frases(html):
     return out
 
 
-# Frases de `main` que pueden NO sobrevivir verbatim en la vista única. U2 §8.bis: cada
-# entrada va con su justificación y se reporta a Daniel.
+# Frases de la vista vieja que dejaron de decirse A PROPÓSITO. U2 §8.bis: cada entrada va con
+# su justificación y se reporta a Daniel. De las 122 que producen las 5 vistas de `origin/main`
+# (con `_D_FULL`), 108 sobreviven verbatim y estas 14 no.
 #
-# VACÍA, y medido, no asumido: las 5 vistas de `origin/main` (con `_D_FULL`) producen
-# 122 frases; TODAS sobreviven verbatim en la vista única (dona + «Ver detalle fiscal»
-# + los 4 desplegables), así que no hay ninguna pérdida que aprobar.
+# La lista es exacta en los dos sentidos: una frase perdida que no esté aquí es una regresión, y
+# una entrada que ya no se pierde sobra (taparía un hueco que no existe).
 #
-# La entrada heredada de PR 4 («si tu bróker es IB entre enero y marzo; si es Schwab,
-# entre junio y septiembre») se retiró: `origin/main` YA no la emite — PR 4 se mergó y
-# los meses viven solo en la franja `.imp-vent`, que sigue sostenida por
-# `test_la_franja_de_ventanas_conserva_los_meses_que_salieron_de_la_prosa`. Dejarla aquí
-# sería una whitelist tapando un hueco que ya no existe (y podría esconder una regresión
-# futura). Verificado corriendo el guard con la whitelist vacía: pasa igual.
-_PERDIDAS_APROBADAS = set()
+# Las 14 son de un mismo cambio, con el texto elegido por Daniel el 2026-12-30: los meses por
+# bróker no tenían fuente (ver «El plazo de la devolución», más abajo) y el bróker no está
+# obligado a devolver, así que nada «vuelve solo» con seguridad.
+_PERDIDAS_APROBADAS = {
+    # Los meses por bróker y la franja que los dibujaba → «hasta mediados de marzo».
+    "IB ene–mar, Schwab jun–sep",
+    "Puede volver solo en el cierre anual del bróker (IB ene–mar, Schwab jun–sep)",
+    "En el cierre anual de tu bróker",
+    "No pudimos identificar tu bróker en el CSV, así que te mostramos las dos ventanas",
+    "Es el cierre fiscal del año que analizaste, no de este",
+    # La promesa pasa a posibilidad: «vuelve solo» → «puede volver solo».
+    "Ruta A · lo que vuelve solo (ROC)",
+    "Lo que vuelve solo y lo que hay que reclamar",
+    "De lo retenido, el exceso que vuelve solo cuando el bróker reclasifica el ROC",
+    "Tu bróker te retuvo · al cobro, pero · vuelven solos al reclasificar el ROC",
+    "vuelven solos cuando tu bróker reclasifique el ROC · · no vuelven nunca",
+    "Al cerrar el año el fondo reclasifica parte de lo que repartió como retorno de capital",
+    "Sobre ese trozo no debía haber retención — y el bróker la corrige sin que tú hagas nada",
+    # «Vía IRS» pasa a cubrir también lo que el bróker no devolvió.
+    "El gap de tratado / W-8BEN no vuelve solo",
+    "Se descubre comparando las casillas · y · del formulario que te llega a inicio de año — "
+    "no hay trámite que iniciar",
+}
 
 
 @_node
@@ -894,12 +911,16 @@ def test_ninguna_frase_desaparece_al_moverla_a_un_modal(main_script):
         antes |= por_vista[vista]
     out = _ejecutar(d=_D_FULL)
     ahora = _norm(_texto(out, "fase0") + " " + _texto(out, "fase1"))
-    perdidas = {f for f in antes
-                if f not in ahora and not any(a in f or f in a for a in _PERDIDAS_APROBADAS)}
-    assert not perdidas, (
-        f"{len(perdidas)} frase(s) de las 5 vistas desaparecieron en la vista única — "
+    perdidas = {f for f in antes if f not in ahora}
+    nuevas = perdidas - _PERDIDAS_APROBADAS
+    assert not nuevas, (
+        f"{len(nuevas)} frase(s) de las 5 vistas desaparecieron en la vista única — "
         "deberían estar verbatim en la dona, en «Ver detalle fiscal» o en los "
-        "desplegables (U2 §6›9 F):\n  - " + "\n  - ".join(sorted(perdidas)))
+        "desplegables (U2 §6›9 F):\n  - " + "\n  - ".join(sorted(nuevas)))
+    sobran = _PERDIDAS_APROBADAS - perdidas
+    assert not sobran, (
+        "ya no se pierden y siguen en `_PERDIDAS_APROBADAS`; sácalas de la lista:\n  - "
+        + "\n  - ".join(sorted(sobran)))
 
 
 # ── Modales ⓘ: cada uno con su disparador y su cierre ─────────────────────────────────
@@ -928,18 +949,6 @@ def test_cada_modal_tiene_su_disparador_y_su_cierre():
         assert f'data-tip="{tip}"' in blob, f"{mid} sin disparador [data-tip={tip}]"
         assert (f'wireModal("{mid}"' in src) or (f'["{mid}", "{tip}"]' in src), (
             f"{mid} no se cablea con wireModal")
-
-
-@_node
-def test_la_tarjeta_vuelve_solo_manda_el_matiz_puede_al_modal():
-    """La nota corta afirma sin reservas lo que la vieja matizaba con «puede»: el matiz
-    tiene que estar en el modal."""
-    html = _corte(_D_FULL)
-    card = re.search(r'imp-bucket ambar.*?</div>', html, re.S).group(0)
-    assert "puede volver solo" not in card.lower(), "la tarjeta ya no debe llevar el «puede»"
-    modal = re.search(r'id="modal-imp-vuelvesolo".*?</div></div>', html, re.S).group(0)
-    assert "Puede volver solo en el cierre anual del bróker" in modal, (
-        "el modal de «Vuelve solo» perdió el matiz condicional")
 
 
 # ── §7.5 › 3: los desplegables que cubren las 5 vistas ────────────────────────────────
@@ -976,138 +985,126 @@ def test_tabla_roc_rotula_su_base_sobre_el_bruto():
     assert "de lo retenido al cobro" in nota1, "la fase 2 no rotula su base"
 
 
-# ── PR 4 portado: la franja de ventanas por bróker ────────────────────────────────────
+# ── El plazo de la devolución: «mediados de marzo», y ningún otro mes ─────────────────
+#
+# Hasta el 2026-12-30 aquí se fijaba una franja con «IB ene–mar, Schwab jun–sep», y un test la
+# llamaba «ground truth». Salía de un supuesto, no de una fuente. La norma (26 CFR 1.1461-2)
+# deja que el bróker devuelva lo retenido de más —sin obligarlo— solo hasta que presenta el
+# 1042-S, que vence el 15 de marzo del año siguiente; después lo reclama el cliente con un
+# 1040-NR. Quien esperara a septiembre llegaba medio año tarde.
 
-_VENTANAS = [
-    {"broker": "ibkr", "label": "Interactive Brokers", "desde": 1, "hasta": 3},
-    {"broker": "schwab", "label": "Schwab", "desde": 6, "hasta": 9},
-]
-
-
-def _con_broker(broker):
-    d = json.loads(json.dumps(_D_FULL))
-    d["ruta_a"]["broker"] = broker
-    d["ruta_a"]["ventanas"] = json.loads(json.dumps(_VENTANAS))
-    return d
-
-
-def _rutaA(d):
-    return _ejecutar(d=d)["fase0"]["impRutaA"]["html"]
+_PLAZO = "mediados de marzo"
+_MES = (r"(?:ene(?:ro)?|feb(?:rero)?|mar(?:zo)?|abr(?:il)?|mayo?|jun(?:io)?|jul(?:io)?|"
+        r"ago(?:sto)?|sep(?:t|tiembre)?|oct(?:ubre)?|nov(?:iembre)?|dic(?:iembre)?)")
+_FORM_PENDIENTE = {"income_code": "37", "gross_income": 276.0,
+                   "federal_tax_withheld": 83.0, "withholding_credit": 83.0}
 
 
-def _filas_franja(html):
-    """[(label, apagada, [índices 1-12 marcados]), ...] leído del HTML de la franja."""
-    filas = []
-    for bloque in re.findall(r'<div class="imp-vent-fila([^"]*)">(.*?)</div></div>', html, re.S):
-        clases, cuerpo = bloque
-        lab = re.search(r'class="imp-vent-lab">(.*?)</p>', cuerpo, re.S)
-        marcados = [i + 1 for i, m in enumerate(
-            re.findall(r'<span class="imp-vent-mes([^"]*)">', cuerpo))
-            if "dentro" in m]
-        filas.append((re.sub(r"<[^>]+>", "", lab.group(1)).strip() if lab else "",
-                      "apagada" in clases, marcados))
-    return filas
+def _plano(html):
+    return re.sub(r"\s+", " ", htmllib.unescape(re.sub(r"<[^>]+>", " ", html))).strip()
 
 
-@_node
-def test_la_franja_de_ventanas_conserva_los_meses_que_salieron_de_la_prosa():
-    """Sostiene la entrada de `_PERDIDAS_APROBADAS`: si la franja no marca esos MISMOS
-    meses, la información se perdió de verdad."""
-    filas = _filas_franja(_rutaA(_con_broker(None)))
-    assert len(filas) == 2, f"esperaba las dos ventanas, encontré {len(filas)}"
-    por_label = {f[0].split()[0]: f[2] for f in filas}
-    assert por_label["Interactive"] == [1, 2, 3], "IB debe marcar ene-mar"
-    assert por_label["Schwab"] == [6, 7, 8, 9], "Schwab debe marcar jun-sep"
+def _meses(texto):
+    return [m.lower() for m in re.findall(rf"\b{_MES}\b", texto, re.I)]
 
 
-@_node
-@pytest.mark.parametrize("broker,label_tuyo,apagado", [
-    ("schwab", "Schwab", "Interactive Brokers"),
-    ("ibkr", "Interactive Brokers", "Schwab"),
-])
-def test_con_broker_conocido_solo_se_resalta_el_suyo(broker, label_tuyo, apagado):
-    html = _rutaA(_con_broker(broker))
-    filas = _filas_franja(html)
-    activas = [f[0] for f in filas if not f[1]]
-    apagadas = [f[0] for f in filas if f[1]]
-    assert any(label_tuyo in a for a in activas), f"la fila de {label_tuyo} debe ir activa"
-    assert any(apagado in a for a in apagadas), f"la fila de {apagado} debe ir apagada"
-    assert "tu bróker" in html, "falta la marca «tu bróker» en la fila del cliente"
-    assert label_tuyo in html and "cae en la ventana marcada arriba" in html
-
-
-@_node
-def test_sin_broker_se_muestran_las_dos_sin_apagar_ninguna():
-    html = _rutaA(_con_broker(None))
-    assert not any(f[1] for f in _filas_franja(html)), "sin bróker no se apaga ninguna"
-    assert "No pudimos identificar tu bróker" in html
-    assert "tu bróker</span>" not in html, "sin bróker no se marca ninguna como tuya"
-
-
-@_node
-def test_la_frase_del_ano_va_identica_en_las_tres_ramas():
-    for b in (None, "schwab", "ibkr"):
-        html = _rutaA(_con_broker(b))
-        assert "Es el cierre fiscal del año que analizaste, no de este." in html, (
-            f"la cola del año cambió con broker={b!r}")
-
-
-@_node
-def test_la_franja_no_lleva_ano_ni_marca_de_hoy():
-    """Regla 2: un eje fechado —o un «hoy» sobre él— pondría dos momentos en la misma
-    línea."""
-    html = _rutaA(_con_broker("schwab"))
-    franja = html[html.find('class="imp-vent"'):html.find("</div>", html.find("imp-vent-fila"))]
-    assert not re.search(r"\b20\d{2}\b", franja), "la franja no debe llevar año"
-    assert "hoy" not in franja.lower(), "la franja no debe marcar «hoy»"
-
-
-# --- Capa del ADAPTER (PR 4, sin cambios) ---------------------------------------------
-
-def _ruta_a(broker):
+def _impuestos_real(pais, forms=()):
+    """La vista ejecutada con lo que publica el adapter, no con un dict escrito a mano."""
     import logic
     from ui.adapters import impuestos_data
-    return impuestos_data(_res_minimo(), logic.build_fiscal_profile("Colombia"), [],
-                          broker=broker)["ruta_a"]
+    return _ejecutar(d=impuestos_data(_res_minimo(), logic.build_fiscal_profile(pais),
+                                      list(forms)))
 
 
-@pytest.mark.parametrize("entrada,esperado", [
-    ("schwab", "schwab"),
-    ("ibkr", "ibkr"),
-    # 'generic' es «no lo reconocí», no un bróker.
-    ("generic", None),
-    (None, None),
-    ("", None),
-    ("SCHWAB", None),   # sin normalizar mayúsculas: lo que no viene tal cual, no pasa
+@_node
+@pytest.mark.parametrize("pais,forms,sitios", [
+    ("Colombia", [], 3),                    # tarjeta, popup y «Lo que puede volver»
+    ("México", [], 3),
+    (None, [], 1),                          # sin país no hay tarjeta ni popup
+    ("Colombia", [_FORM_PENDIENTE], 3),
 ])
-def test_el_adapter_solo_publica_broker_reconocido(entrada, esperado):
-    assert _ruta_a(entrada)["broker"] == esperado
+def test_el_unico_mes_de_la_vista_es_mediados_de_marzo(pais, forms, sitios):
+    """Mira la vista ENTERA, con su HTML fijo: una franja de meses o una frase con otro plazo
+    cae aquí esté donde esté. Si algún día hace falta otro mes que no sea un plazo de
+    devolución, se acota este test; si lo es, primero la fuente."""
+    out = _impuestos_real(pais, forms)
+    with open(_HTML, encoding="utf-8") as f:
+        fijo = re.sub(r"<(script|style)\b.*?</\1>|<!--.*?-->", " ", f.read(), flags=re.S)
+    fase0 = _plano(fijo + " " + _texto(out, "fase0"))
+    todo = fase0 + " " + _plano(_texto(out, "fase1"))
+    assert fase0.count(_PLAZO) == sitios, f"el plazo sale {fase0.count(_PLAZO)} veces"
+    assert _meses(todo) == ["marzo"] * todo.count(_PLAZO), (
+        f"la vista nombra un mes que no es «{_PLAZO}»: {sorted(set(_meses(todo)))}")
 
 
-def test_el_adapter_publica_las_ventanas_reales_de_cada_broker():
-    """Ground truth, no un espejo del código: IB reclasifica ene-mar y Schwab jun-sep."""
-    vent = {v["broker"]: v for v in _ruta_a("schwab")["ventanas"]}
-    assert set(vent) == {"ibkr", "schwab"}
-    assert (vent["ibkr"]["desde"], vent["ibkr"]["hasta"]) == (1, 3)
-    assert (vent["schwab"]["desde"], vent["schwab"]["hasta"]) == (6, 9)
-    assert vent["ibkr"]["label"] == "Interactive Brokers"
-    assert vent["schwab"]["label"] == "Schwab"
+@_node
+def test_los_tres_sitios_dicen_puede_y_que_hacer_despues():
+    """Un plazo sin el «después» deja al cliente esperando, y un «vuelve solo» sin «puede»
+    promete lo que el bróker no está obligado a hacer."""
+    f0 = _impuestos_real("Colombia")["fase0"]
+    corte = f0["impEscalera"]["html"]
+    tarjeta = _plano(re.search(r'imp-bucket ambar.*?</div>', corte, re.S).group(0))
+    popup = _plano(re.search(r'id="modal-imp-vuelvesolo".*?</div></div>', corte, re.S).group(0))
+    ruta = _plano(f0["impRutaA"]["html"]).split("Hasta cuándo puede llegar")[1]
+    for sitio, texto, despues in (("tarjeta", tarjeta, "reclamarlo al IRS"),
+                                  ("popup", popup, "1040-NR"),
+                                  ("«Lo que puede volver»", ruta, "Ruta B")):
+        assert re.search(rf"puede devolv\w+ hasta {_PLAZO}", texto), f"{sitio}: {texto!r}"
+        assert despues in texto, f"{sitio} no dice qué hacer si no llega: {texto!r}"
+        assert not re.search(r"\b20\d{2}\b", texto), (
+            f"{sitio}: el plazo es relativo a la retención, no a un año fijo (Regla 2)")
+    assert "Puede volver solo" in tarjeta and "Vuelve solo" not in tarjeta, tarjeta
+    assert "No está obligado" in popup, popup
 
 
-def test_el_broker_no_mueve_ni_una_cifra():
-    """`broker` solo gobierna qué ventana se resalta (Regla 3)."""
+def test_la_ayuda_de_cash_flow_da_el_mismo_plazo(monkeypatch):
+    """La otra pantalla que habla del plazo. Se captura lo que la función real le pasa a
+    `st.metric`: la ayuda no está en el HTML de ningún componente."""
     import logic
-    from ui.adapters import impuestos_data
-    base = None
-    for b in (None, "schwab", "ibkr", "generic"):
-        d = impuestos_data(_res_minimo(), logic.build_fiscal_profile("Colombia"), [],
-                           broker=b)
-        d["ruta_a"] = {k: v for k, v in d["ruta_a"].items()
-                       if k not in ("broker", "ventanas")}
-        actual = json.dumps(d, sort_keys=True, default=str)
-        if base is None:
-            base = actual
-        assert actual == base, f"broker={b!r} movió una cifra del objeto fiscal"
+    from ui import estado, vistas
+    vistos = []
+
+    class _Columna:
+        def metric(self, etiqueta, valor, help=None):
+            vistos.append((etiqueta, help))
+
+    class _St:
+        warning = info = staticmethod(lambda *a, **k: None)
+        columns = staticmethod(lambda n: [_Columna() for _ in range(n)])
+
+    monkeypatch.setattr(vistas, "st", _St)
+    monkeypatch.setattr(estado, "perfil_fiscal", lambda: logic.build_fiscal_profile("México"))
+    vistas.render_aviso_retencion(_res_minimo()["MSTY"], "MSTY")
+
+    assert [e for e, _ in vistos] == ["Puede volver solo (ROC)", "No vuelve solo (W-8BEN)"]
+    ayuda = vistos[0][1]
+    assert f"puede devolverlo hasta {_PLAZO}" in ayuda and "1040-NR" in ayuda, ayuda
+    assert _meses(ayuda) == ["marzo"], ayuda
+
+
+_SCHWAB_CON_MESES = re.compile(
+    rf"\bschwab\b(?:\W+\w+){{0,4}}?\W+{_MES}\b\W*(?:(?:a|y|hasta)\W+)?{_MES}\b", re.I)
+
+
+def test_ningun_archivo_de_la_app_le_pone_meses_a_schwab():
+    """Barrido de fuente para lo que no se dibuja aquí (otras vistas, avisos de `logic.py`,
+    fichas de `knowledge/`). La plantilla vieja es la única excepción: ya no se dibuja y es la
+    referencia congelada del guard de frases. De paso prueba que el detector ve: si dejara de
+    encontrarla, esto también cae."""
+    for forma in ("Schwab jun–sep", "Schwab entre junio y septiembre"):
+        assert _SCHWAB_CON_MESES.search(forma), f"el detector no reconoce {forma!r}"
+    raiz = os.path.dirname(os.path.abspath(__file__))
+    archivos = [f for f in os.listdir(raiz) if not f.startswith("test_")]
+    for carpeta in ("ui", "knowledge"):
+        for base, _, nombres in os.walk(os.path.join(raiz, carpeta)):
+            archivos += [os.path.relpath(os.path.join(base, n), raiz) for n in nombres]
+    con_meses = set()
+    for ruta in archivos:
+        if ruta.endswith((".py", ".html", ".yaml")):
+            with open(os.path.join(raiz, ruta), encoding="utf-8") as f:
+                if _SCHWAB_CON_MESES.search(htmllib.unescape(f.read())):
+                    con_meses.add(ruta.replace(os.sep, "/"))
+    assert con_meses == {"ui/componentes/impuestos.html"}, con_meses
 
 
 # ── Gap de W-8BEN residual (GAP_MATERIAL) — el titular no puede decir «todo» ──────────
@@ -1136,11 +1133,11 @@ def money_es(x):
 @_node
 @pytest.mark.parametrize("gap,roc,frag_esperado,nombra_resto", [
     # el caso REAL de producción: un centavo exacto, justo en el borde del umbral
-    (0.01, 41.29, "Prácticamente todo el exceso vuelve solo.", True),
+    (0.01, 41.29, "Prácticamente todo el exceso puede volver.", True),
     (0.01, 0.0, "prácticamente lo que te tocaba", True),
-    (0.004, 41.29, "Prácticamente todo el exceso vuelve solo.", True),
+    (0.004, 41.29, "Prácticamente todo el exceso puede volver.", True),
     # sin resto: el lenguaje absoluto sí es correcto
-    (0.0, 41.29, "Todo el exceso vuelve solo.", False),
+    (0.0, 41.29, "Todo el exceso puede volver.", False),
     (0.0, 0.0, "justo lo que te tocaba", False),
 ])
 def test_el_titular_no_dice_todo_si_queda_un_resto_de_w8ben(gap, roc, frag_esperado,
@@ -1169,7 +1166,7 @@ def test_titular_y_tarjeta_de_w8ben_no_se_contradicen(gap):
     assert tarjeta, "no encontré la tarjeta coral de W-8BEN en la barra 3"
     monto_tarjeta = tarjeta.group(1)
     muestra_resto = monto_tarjeta != "$0.00"
-    absoluto = ("Todo el exceso vuelve solo" in big) or ("justo lo que te tocaba" in big)
+    absoluto = ("Todo el exceso" in big) or ("justo lo que te tocaba" in big)
     assert not (muestra_resto and absoluto), (
         f"gap={gap}: la tarjeta muestra {monto_tarjeta} y el titular dice {big!r} — "
         "las dos vistas del mismo número se contradicen")
@@ -1178,7 +1175,7 @@ def test_titular_y_tarjeta_de_w8ben_no_se_contradicen(gap):
 @_node
 @pytest.mark.parametrize("roc", [0.0, 0.004, 0.005, 0.01, 0.02, 41.29])
 def test_titular_y_tarjeta_del_roc_no_se_contradicen(roc):
-    """La hermana del test de arriba, sobre la tarjeta ÁMBAR («Vuelve solo»). Auditoría M4,
+    """La hermana del test de arriba, sobre la tarjeta ÁMBAR («Puede volver solo»). Auditoría M4,
     ronda 2 (R2-H4): con un ROC recuperable de EXACTAMENTE $0.01 el titular decía «justo lo
     que te tocaba» mientras la tarjeta mostraba $0.01 — el mismo borde del centavo que el
     #115 cerró para el W-8BEN, en la rama de al lado (`roc > 0.01`).
@@ -1190,13 +1187,13 @@ def test_titular_y_tarjeta_del_roc_no_se_contradicen(roc):
     html = _corte(_D_gap(0.0, roc))
     big, _ = _titular_y_sub(html)
     tarjeta = re.search(r'imp-bucket ambar".*?imp-bucket-money">([^<]+)<', html, re.S)
-    assert tarjeta, "no encontré la tarjeta ámbar («Vuelve solo») en la barra 3"
+    assert tarjeta, "no encontré la tarjeta ámbar («Puede volver solo») en la barra 3"
     monto_tarjeta = tarjeta.group(1)
     if monto_tarjeta != "$0.00":
-        assert "justo lo que te tocaba" not in big, (
-            f"roc={roc}: la tarjeta muestra {monto_tarjeta} que vuelven y el titular dice {big!r}")
+        assert "el exceso puede volver" in big and "justo lo que te tocaba" not in big, (
+            f"roc={roc}: la tarjeta muestra {monto_tarjeta} y el titular dice {big!r}")
     else:
-        assert "vuelve solo" not in big, (
+        assert "exceso" not in big, (
             f"roc={roc}: la tarjeta muestra $0.00 y el titular dice {big!r}")
 def _D_techo(fondos, retenido):
     d = copy.deepcopy(_D)
@@ -1310,7 +1307,8 @@ def test_1042s_a_medias_no_anuncia_la_parte_que_es_cero(devuelto, pendiente, si,
     pendiente da «parcial» sin que nadie haya devuelto nada."""
     html = _rutas("parcial", devuelto, pendiente)
     assert si in html and "Una parte ya te la devolvieron" not in html, html
-    assert no not in html.split("no hay trámite que iniciar.")[1].split("Cuándo llega")[0], html
+    veredicto = html.split("no hay trámite que iniciar.")[1].split("Hasta cuándo puede llegar")
+    assert len(veredicto) == 2 and no not in veredicto[0], html
 
 
 @_node

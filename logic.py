@@ -6106,7 +6106,9 @@ def build_withholding_diagnosis(stats: dict, ticker: str, entitled_pct=None,
     sobre-retención, que NO se pueden sumar en una sola cifra.
 
     - `refund_roc`: el bróker retuvo sobre la porción que luego se reclasifica como ROC.
-      **Vuelve sola** (IB ene–mar, Schwab jun–sep).
+      **Puede volver sola**: el bróker puede devolverla —no está obligado— hasta que presenta
+      el 1042-S, que vence el 15 de marzo del año siguiente (26 CFR 1.1461-2). Después se
+      reclama con 1040-NR.
     - `gap_w8ben`: le aplicaron una tasa mayor a la que le corresponde por tratado.
       **No vuelve sola**: hay que presentar el W-8BEN y reclamar con 1040-NR.
 
