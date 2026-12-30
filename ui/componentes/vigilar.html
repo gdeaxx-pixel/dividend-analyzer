@@ -99,8 +99,8 @@
   .hint { margin: 0; font-size: 13px; color: var(--ink-mut); }
   .sanos { margin: 0; font-size: 14px; color: var(--ink-2); padding-top: 12px; border-top: 1px solid var(--hair); }
 
-  /* Modal: patrón aprobado del Viaje del dinero. Vive dentro del iframe; su alto máximo es el
-     del propio iframe y al abrir se desplaza a la vista para no quedar fuera de pantalla. */
+  /* Modal: patrón aprobado del Viaje del dinero. Vive dentro del iframe; `abrirModal` lo
+     coloca contra la ventana de la app. */
   #vig-modal {
     display: none; position: fixed; inset: 0; z-index: 100;
     background: rgba(0,0,0,.65); align-items: center; justify-content: center; padding: 20px;
@@ -232,7 +232,6 @@ const DATA = {{DATA_JSON}};
   if (DATA.sin_medir) { sinMedir.textContent = DATA.sin_medir; sinMedir.hidden = false; }
 
   var modal = document.getElementById("vig-modal");
-  var box = document.getElementById("vm-box");
   var cerrar = document.getElementById("vm-close");
   var ultimo = null;
 
@@ -258,21 +257,51 @@ const DATA = {{DATA_JSON}};
     if (!f || !f.tip) return;
     llenar(f.tip);
     ultimo = boton;
-    modal.classList.add("open");
-    try { box.scrollIntoView({ block: "nearest" }); } catch (e) { /* entorno sin scroll */ }
-    cerrar.focus();
+    abrirModal(modal);
   }
-  function cerrarModal() {
+  /* El marco mide lo que su contenido, así que «centrada en la pantalla» se calcula contra la
+     ventana de la app. Mientras la ventanita está abierta el marco se alarga hasta los bordes de
+     la pantalla, por encima de lo que lo rodea: la página no se mueve y se ve atenuada detrás.
+     Este bloque es igual en metodo.html y en vigilar.html. */
+  var abierta = null;
+  function alargarMarco(arriba, abajo) {
+    var fe = window.frameElement, extra = arriba + abajo;
+    document.documentElement.style.paddingTop = extra ? arriba + "px" : "";
+    document.body.style.background = extra ? "transparent" : "";
+    fe.style.position = extra ? "relative" : ""; fe.style.zIndex = extra ? "100" : "";
+    fe.style.top = extra ? -arriba + "px" : ""; fe.style.marginBottom = extra ? -extra + "px" : "";
+    fe.style.height = +fe.getAttribute("height") + extra + "px";   // el atributo lo pone el auto-alto
+  }
+  function colocar() {
+    try {
+      alargarMarco(0, 0);
+      if (!abierta) return;
+      var fe = window.frameElement, r = fe.getBoundingClientRect(), box = abierta.querySelector(".modal-box");
+      var vh = fe.ownerDocument.defaultView.innerHeight, arriba = Math.max(0, r.top);
+      alargarMarco(arriba, Math.max(0, vh - r.bottom));
+      box.style.maxHeight = vh - 40 + "px"; abierta.style.alignItems = "flex-start";
+      abierta.style.paddingTop = arriba - r.top + (vh - box.offsetHeight) / 2 + "px";
+    } catch (e) { /* abierto suelto o desde otro dominio: queda el centrado del CSS */ }
+  }
+  function abrirModal(modal) {
+    modal.classList.add("open"); modal.querySelector(".modal-box").scrollTop = 0;
+    abierta = modal; colocar();
+    modal.querySelector(".modal-close").focus({ preventScroll: true });
+  }
+  function cerrarModal(modal) { modal.classList.remove("open"); abierta = null; colocar(); }
+  // Al girar el teléfono, el auto-alto vuelve a medir y quita lo alargado.
+  window.addEventListener("resize", function () { if (abierta) colocar(); });
+  function cerrarAviso() {
     if (!modal.classList.contains("open")) return;
-    modal.classList.remove("open");
-    if (ultimo) ultimo.focus();
+    cerrarModal(modal);
+    if (ultimo) ultimo.focus({ preventScroll: true });
   }
   document.querySelectorAll(".flag").forEach(function (b) {
     b.addEventListener("click", function (e) { e.stopPropagation(); abrir(b); });
   });
-  cerrar.addEventListener("click", cerrarModal);
-  modal.addEventListener("click", function (e) { if (e.target === modal) cerrarModal(); });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") cerrarModal(); });
+  cerrar.addEventListener("click", cerrarAviso);
+  modal.addEventListener("click", function (e) { if (e.target === modal) cerrarAviso(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") cerrarAviso(); });
   window.__vigAbrir = function (i, j) {
     var b = document.querySelector('.flag[data-fondo="' + i + '"][data-flag="' + j + '"]');
     if (b) abrir(b);

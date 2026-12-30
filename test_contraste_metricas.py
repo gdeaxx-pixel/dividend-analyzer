@@ -31,25 +31,34 @@ def _estilos(tema, monkeypatch):
     return re.sub(r"/\*.*?\*/", "", "".join(puesto), flags=re.S)
 
 
-@pytest.mark.parametrize("tema", _TEMAS)
-@pytest.mark.parametrize("testid", _TESTIDS)
-def test_la_cifra_y_su_rotulo_llevan_un_color_del_tema_que_se_lee(tema, testid, monkeypatch):
-    css = _estilos(tema, monkeypatch)
-    tokens = dict(re.findall(r"--([\w-]+):\s*(#[0-9a-fA-F]{6})\b", css))
-    colores = [m.group(1) for sel, cuerpo in _reglas(css)
-               if f'[data-testid="{testid}"] p' in [s.strip() for s in sel.split(",")]
-               for m in [re.search(r"(?:^|[;\s])color:\s*var\(--([\w-]+)\)", cuerpo)] if m]
-    assert colores, f"ninguna regla le da color a {testid}: vuelve el #1a1a1a fijo de Streamlit"
-    razon = _contraste(tokens[colores[-1]], tokens["ground"])
-    assert razon >= MINIMO, f"tema {tema}: {testid} da {razon:.2f}:1 sobre el fondo"
+def _token(css, selector, propiedad="color", manda=False):
+    """El último token que las reglas con ese selector exacto le dan a la propiedad, o None.
+    Con `manda`, solo cuentan las que llevan `!important`."""
+    final = r"\s*!important" if manda else ""
+    puestos = [m.group(1) for sel, cuerpo in _reglas(css) if selector in [s.strip() for s in sel.split(",")]
+               for m in [re.search(rf"(?:^|[;\s]){propiedad}:\s*var\(--([\w-]+)\){final}", cuerpo)] if m]
+    return puestos[-1] if puestos else None
 
 
-def test_streamlit_sigue_llamando_igual_a_la_cifra_y_al_rotulo():
+def _faltan_en_streamlit(testids):
     st_dir = os.path.dirname(chrome.st.__file__)
     paquetes = glob.glob(os.path.join(st_dir, "static", "static", "js", "*.js"))
     assert paquetes, "no encontré los .js de Streamlit"
     textos = [open(p, encoding="utf-8").read() for p in paquetes]
-    faltan = [t for t in _TESTIDS if not any(t in js for js in textos)]
+    return [t for t in testids if not any(re.search(rf"[\"'`]{t}[\"'`]", js) for js in textos)]
+
+
+@pytest.mark.parametrize("tema", _TEMAS)
+@pytest.mark.parametrize("testid", _TESTIDS)
+def test_la_cifra_y_su_rotulo_llevan_un_color_del_tema_que_se_lee(tema, testid, monkeypatch):
+    token = _token(_estilos(tema, monkeypatch), f'[data-testid="{testid}"] p')
+    assert token, f"ninguna regla le da color a {testid}: vuelve el #1a1a1a fijo de Streamlit"
+    razon = _contraste(THEMES[tema][token], THEMES[tema]["ground"])
+    assert razon >= MINIMO, f"tema {tema}: {testid} da {razon:.2f}:1 sobre el fondo"
+
+
+def test_streamlit_sigue_llamando_igual_a_la_cifra_y_al_rotulo():
+    faltan = _faltan_en_streamlit(_TESTIDS)
     assert not faltan, f"Streamlit ya no usa {faltan}: la regla de color dejó de aplicar"
 
 
@@ -64,40 +73,53 @@ vistas.logic.build_withholding_diagnosis = lambda *a, **k: dict(
 vistas.render_aviso_retencion({{}}, "SCHB")
 """
 
-_LEER = """els => els.map(p => {
-  const hex = c => '#' + c.match(/[\\d.]+/g).slice(0, 3).map(n => Math.round(n).toString(16).padStart(2, '0')).join('');
-  let e = p;
-  while (e.parentElement && /, 0\\)$|transparent/.test(getComputedStyle(e).backgroundColor)) e = e.parentElement;
-  return [p.innerText, hex(getComputedStyle(p).color), hex(getComputedStyle(e).backgroundColor)];
-})"""
+# Texto, color y fondo de cada elemento; el fondo es el que se ve, con lo semitransparente sumado.
+_LEER = r"""els => {
+  document.getAnimations().filter(a => a instanceof CSSTransition).forEach(a => a.finish());
+  const num = c => c.match(/[\d.]+/g).map(Number);
+  const hex = v => '#' + v.slice(0, 3).map(n => Math.round(n).toString(16).padStart(2, '0')).join('');
+  return els.map(p => {
+    const capas = [];
+    for (let e = p; e; e = e.parentElement) { const c = num(getComputedStyle(e).backgroundColor); capas.unshift(c); if (c.length < 4) break; }
+    const fondo = capas.reduce((f, [r, g, b, a = 1]) => [r, g, b].map((x, i) => x * a + f[i] * (1 - a)), [255, 255, 255]);
+    return [p.textContent, hex(num(getComputedStyle(p).color)), hex(fondo)];
+  });
+}"""
 
 
-@pytest.fixture(scope="module")
-def pintadas(tmp_path_factory):
+def _pintar(tmp_path_factory, script, leer):
+    """`leer(pagina)` en cada tema, con el script corriendo en un Streamlit de verdad."""
     sync_api = pytest.importorskip("playwright.sync_api")
     from test_cierre_popover_navegador import _RAIZ, _arrancar
-    script = tmp_path_factory.mktemp("metricas") / "aviso.py"
-    script.write_text(_SCRIPT.format(raiz=_RAIZ), encoding="utf-8")
+    ruta = tmp_path_factory.mktemp("contraste") / "app.py"
+    ruta.write_text(script.format(raiz=_RAIZ), encoding="utf-8")
     with sync_api.sync_playwright() as pw:
         try:
             nav = pw.chromium.launch()
         except Exception as error:  # sin Chromium instalado (CI)
             pytest.skip(f"Chromium no disponible: {error}")
-        proc, url = _arrancar(script)
+        proc, url = _arrancar(ruta)
         try:
             out = {}
             for tema in _TEMAS:
                 pagina = nav.new_page()
                 pagina.goto(f"{url}/?tema={tema}")
-                textos = pagina.locator('[data-testid="stMetric"] p')
-                textos.nth(3).wait_for(timeout=60000)
-                out[tema] = textos.evaluate_all(_LEER)
+                out[tema] = leer(pagina)
                 pagina.close()
             nav.close()
             return out
         finally:
             proc.terminate()
             proc.wait(10)
+
+
+@pytest.fixture(scope="module")
+def pintadas(tmp_path_factory):
+    def leer(pagina):
+        textos = pagina.locator('[data-testid="stMetric"] p')
+        textos.nth(3).wait_for(timeout=60000)
+        return textos.evaluate_all(_LEER)
+    return _pintar(tmp_path_factory, _SCRIPT, leer)
 
 
 @pytest.mark.parametrize("tema", _TEMAS)

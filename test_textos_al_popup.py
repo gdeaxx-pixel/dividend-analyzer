@@ -59,7 +59,8 @@ def test_el_boton_abre_y_el_popup_se_cierra_de_las_tres_formas():
     bloque = _entre('var modal = document.getElementById("modal-tmserie")',
                     "// ---- Modal: DRIP Hoy")
     assert 'getElementById("tmSerieInfo")' in bloque
-    assert 'classList.add("open")' in bloque
+    assert "function openModal() { abrirModal(modal); }" in bloque
+    assert "function closeModal() { cerrarModal(modal); }" in bloque
     assert "closeBtn.addEventListener" in bloque
     assert "if (e.target === modal) closeModal()" in bloque
     assert 'e.key === "Escape"' in bloque
@@ -114,13 +115,11 @@ def test_el_hueco_viejo_de_las_notas_ya_no_se_rellena():
 
 def test_el_popup_se_coloca_contra_la_ventana_y_no_contra_el_iframe():
     """El componente vive en un iframe tan alto como su contenido: un modal centrado se
-    coloca en el centro de TODO el iframe. Medido: abría cortado por arriba; con el tope
-    cae en 20-880 de una ventana de 900."""
-    bloque = _entre('var trigger = document.getElementById("tmSerieInfo")',
-                    "// ---- Modal: DRIP Hoy")
-    assert "window.frameElement" in bloque
-    assert "ownerDocument.defaultView.innerHeight" in bloque
-    assert "document.documentElement.scrollHeight - box.offsetHeight" in bloque
+    coloca en el centro de TODO el iframe. Medido: abría cortado por arriba. Desde el 30-dic
+    lo coloca la función de todos los demás; dónde cae lo mide `test_popups_metodo_alertas.py`."""
+    colocar = _entre("function colocar()", "function abrirModal(modal)")
+    assert "window.frameElement" in colocar
+    assert "ownerDocument.defaultView.innerHeight" in colocar
 
 
 def test_impuestos_no_se_toco():

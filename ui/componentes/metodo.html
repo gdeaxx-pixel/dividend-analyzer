@@ -2752,13 +2752,46 @@
   })();   // ← cierra initMetodo. El corte de las vistas 3-5 se comió este cierre
           //   (en el original venían dos })(); seguidos) y el SyntaxError tumbaba
           //   el script entero: tablas y gráfica de Greco en blanco (#84).
+  /* El marco mide lo que su contenido, así que «centrada en la pantalla» se calcula contra la
+     ventana de la app. Mientras la ventanita está abierta el marco se alarga hasta los bordes de
+     la pantalla, por encima de lo que lo rodea: la página no se mueve y se ve atenuada detrás.
+     Este bloque es igual en metodo.html y en vigilar.html. */
+  var abierta = null;
+  function alargarMarco(arriba, abajo) {
+    var fe = window.frameElement, extra = arriba + abajo;
+    document.documentElement.style.paddingTop = extra ? arriba + "px" : "";
+    document.body.style.background = extra ? "transparent" : "";
+    fe.style.position = extra ? "relative" : ""; fe.style.zIndex = extra ? "100" : "";
+    fe.style.top = extra ? -arriba + "px" : ""; fe.style.marginBottom = extra ? -extra + "px" : "";
+    fe.style.height = +fe.getAttribute("height") + extra + "px";   // el atributo lo pone el auto-alto
+  }
+  function colocar() {
+    try {
+      alargarMarco(0, 0);
+      if (!abierta) return;
+      var fe = window.frameElement, r = fe.getBoundingClientRect(), box = abierta.querySelector(".modal-box");
+      var vh = fe.ownerDocument.defaultView.innerHeight, arriba = Math.max(0, r.top);
+      alargarMarco(arriba, Math.max(0, vh - r.bottom));
+      box.style.maxHeight = vh - 40 + "px"; abierta.style.alignItems = "flex-start";
+      abierta.style.paddingTop = arriba - r.top + (vh - box.offsetHeight) / 2 + "px";
+    } catch (e) { /* abierto suelto o desde otro dominio: queda el centrado del CSS */ }
+  }
+  function abrirModal(modal) {
+    modal.classList.add("open"); modal.querySelector(".modal-box").scrollTop = 0;
+    abierta = modal; colocar();
+    modal.querySelector(".modal-close").focus({ preventScroll: true });
+  }
+  function cerrarModal(modal) { modal.classList.remove("open"); abierta = null; colocar(); }
+  // Al girar el teléfono, el auto-alto vuelve a medir y quita lo alargado.
+  window.addEventListener("resize", function () { if (abierta) colocar(); });
+
   // ---- Modal: Inversión · matriz Sin DRIP (click sobre encabezado ⓘ) ----
   (function () {
     var modal = document.getElementById("modal-sintuinv");
     var closeBtn = document.getElementById("modal-sintuinv-close");
     var trigger = document.querySelector('[data-tip="tm-s-tuinv"]');
-    function openModal() { modal.classList.add("open"); closeBtn.focus(); }
-    function closeModal() { modal.classList.remove("open"); }
+    function openModal() { abrirModal(modal); }
+    function closeModal() { cerrarModal(modal); }
     if (trigger) trigger.addEventListener("click", function (e) { e.stopPropagation(); openModal(); });
     if (closeBtn) closeBtn.addEventListener("click", closeModal);
     modal.addEventListener("click", function (e) { if (e.target === modal) closeModal(); });
@@ -2770,8 +2803,8 @@
     var modal = document.getElementById("modal-sinmax");
     var closeBtn = document.getElementById("modal-sinmax-close");
     var trigger = document.querySelector('[data-tip="tm-s-max"]');
-    function openModal() { modal.classList.add("open"); closeBtn.focus(); }
-    function closeModal() { modal.classList.remove("open"); }
+    function openModal() { abrirModal(modal); }
+    function closeModal() { cerrarModal(modal); }
     if (trigger) trigger.addEventListener("click", function (e) { e.stopPropagation(); openModal(); });
     if (closeBtn) closeBtn.addEventListener("click", closeModal);
     modal.addEventListener("click", function (e) { if (e.target === modal) closeModal(); });
@@ -2783,8 +2816,8 @@
     var modal = document.getElementById("modal-sindiv");
     var closeBtn = document.getElementById("modal-sindiv-close");
     var trigger = document.querySelector('[data-tip="tm-s-div"]');
-    function openModal() { modal.classList.add("open"); closeBtn.focus(); }
-    function closeModal() { modal.classList.remove("open"); }
+    function openModal() { abrirModal(modal); }
+    function closeModal() { cerrarModal(modal); }
     if (trigger) trigger.addEventListener("click", function (e) { e.stopPropagation(); openModal(); });
     if (closeBtn) closeBtn.addEventListener("click", closeModal);
     modal.addEventListener("click", function (e) { if (e.target === modal) closeModal(); });
@@ -2796,8 +2829,8 @@
     var modal = document.getElementById("modal-coninv");
     var closeBtn = document.getElementById("modal-coninv-close");
     var trigger = document.querySelector('[data-tip="tm-c-inv"]');
-    function openModal() { modal.classList.add("open"); closeBtn.focus(); }
-    function closeModal() { modal.classList.remove("open"); }
+    function openModal() { abrirModal(modal); }
+    function closeModal() { cerrarModal(modal); }
     if (trigger) trigger.addEventListener("click", function (e) { e.stopPropagation(); openModal(); });
     if (closeBtn) closeBtn.addEventListener("click", closeModal);
     modal.addEventListener("click", function (e) { if (e.target === modal) closeModal(); });
@@ -2809,8 +2842,8 @@
     var modal = document.getElementById("modal-coninvhoy");
     var closeBtn = document.getElementById("modal-coninvhoy-close");
     var trigger = document.querySelector('[data-tip="tm-c-invhoy"]');
-    function openModal() { modal.classList.add("open"); closeBtn.focus(); }
-    function closeModal() { modal.classList.remove("open"); }
+    function openModal() { abrirModal(modal); }
+    function closeModal() { cerrarModal(modal); }
     if (trigger) trigger.addEventListener("click", function (e) { e.stopPropagation(); openModal(); });
     if (closeBtn) closeBtn.addEventListener("click", closeModal);
     modal.addEventListener("click", function (e) { if (e.target === modal) closeModal(); });
@@ -2822,8 +2855,8 @@
     var modal = document.getElementById("modal-condrip");
     var closeBtn = document.getElementById("modal-condrip-close");
     var trigger = document.querySelector('[data-tip="tm-c-drip"]');
-    function openModal() { modal.classList.add("open"); closeBtn.focus(); }
-    function closeModal() { modal.classList.remove("open"); }
+    function openModal() { abrirModal(modal); }
+    function closeModal() { cerrarModal(modal); }
     if (trigger) trigger.addEventListener("click", function (e) { e.stopPropagation(); openModal(); });
     if (closeBtn) closeBtn.addEventListener("click", closeModal);
     modal.addEventListener("click", function (e) { if (e.target === modal) closeModal(); });
@@ -2835,29 +2868,8 @@
     var modal = document.getElementById("modal-tmserie");
     var closeBtn = document.getElementById("modal-tmserie-close");
     var trigger = document.getElementById("tmSerieInfo");
-    /* El componente vive en un iframe tan alto como su contenido, así que un modal
-       `position: fixed` centrado se coloca en el centro de TODO el iframe y aparece fuera
-       de la pantalla (medido: este abría cortado por arriba). Se coloca contra la ventana
-       real y se sujeta al alto del iframe, igual que en Comparación (#188) y en
-       Portafolios. Los demás modales de este archivo siguen sin el tope: preexistente. */
-    function openModal() {
-      var box = modal.querySelector(".modal-box");
-      var top = 20;
-      modal.classList.add("open");
-      try {
-        var fe = window.frameElement;
-        if (fe) {
-          var r = fe.getBoundingClientRect(), vh = fe.ownerDocument.defaultView.innerHeight;
-          box.style.maxHeight = (vh - 40) + "px";
-          top = Math.max(20, -r.top + Math.max(20, (vh - box.offsetHeight) / 2));
-          top = Math.max(20, Math.min(top, document.documentElement.scrollHeight - box.offsetHeight - 20));
-        }
-      } catch (e) {}
-      modal.style.alignItems = "flex-start";
-      modal.style.paddingTop = top + "px";
-      closeBtn.focus();
-    }
-    function closeModal() { modal.classList.remove("open"); }
+    function openModal() { abrirModal(modal); }
+    function closeModal() { cerrarModal(modal); }
     if (trigger) trigger.addEventListener("click", function (e) { e.stopPropagation(); openModal(); });
     if (closeBtn) closeBtn.addEventListener("click", closeModal);
     modal.addEventListener("click", function (e) { if (e.target === modal) closeModal(); });
@@ -2869,8 +2881,8 @@
     var modal = document.getElementById("modal-condriphoy");
     var closeBtn = document.getElementById("modal-condriphoy-close");
     var trigger = document.querySelector('[data-tip="tm-c-driphoy"]');
-    function openModal() { modal.classList.add("open"); closeBtn.focus(); }
-    function closeModal() { modal.classList.remove("open"); }
+    function openModal() { abrirModal(modal); }
+    function closeModal() { cerrarModal(modal); }
     if (trigger) trigger.addEventListener("click", function (e) { e.stopPropagation(); openModal(); });
     if (closeBtn) closeBtn.addEventListener("click", closeModal);
     modal.addEventListener("click", function (e) { if (e.target === modal) closeModal(); });
@@ -2884,8 +2896,8 @@
     var modal = document.getElementById("modal-contot");
     var closeBtn = document.getElementById("modal-contot-close");
     var triggers = [document.querySelector('[data-tip="tm-c-ahora"]'), document.getElementById("tmConDripBridge")];
-    function openModal() { modal.classList.add("open"); closeBtn.focus(); }
-    function closeModal() { modal.classList.remove("open"); }
+    function openModal() { abrirModal(modal); }
+    function closeModal() { cerrarModal(modal); }
     triggers.forEach(function (trigger) {
       if (trigger) trigger.addEventListener("click", function (e) { e.stopPropagation(); openModal(); });
     });
@@ -2901,8 +2913,8 @@
     var modal = document.getElementById("modal-sintot");
     var closeBtn = document.getElementById("modal-sintot-close");
     var triggers = [document.querySelector('[data-tip="tm-s-tot"]'), document.getElementById("tmSinDripBridge")];
-    function openModal() { modal.classList.add("open"); closeBtn.focus(); }
-    function closeModal() { modal.classList.remove("open"); }
+    function openModal() { abrirModal(modal); }
+    function closeModal() { cerrarModal(modal); }
     triggers.forEach(function (trigger) {
       if (trigger) trigger.addEventListener("click", function (e) { e.stopPropagation(); openModal(); });
     });
@@ -2924,8 +2936,8 @@
     var closeBtn = document.getElementById(pair[0] + "-close");
     var trigger = document.querySelector('[data-tip="' + pair[1] + '"]');
     if (!modal || !closeBtn) return;
-    function openModal() { modal.classList.add("open"); closeBtn.focus(); }
-    function closeModal() { modal.classList.remove("open"); }
+    function openModal() { abrirModal(modal); }
+    function closeModal() { cerrarModal(modal); }
     if (trigger) trigger.addEventListener("click", function (e) { e.stopPropagation(); openModal(); });
     closeBtn.addEventListener("click", closeModal);
     modal.addEventListener("click", function (e) { if (e.target === modal) closeModal(); });
@@ -3025,8 +3037,8 @@
     var closeBtn = document.getElementById("modal-tmmetodo-close");
     var triggers = document.querySelectorAll('[data-tip="tm-metodo"]');
     if (!modal || !closeBtn) return;
-    function openModal() { modal.classList.add("open"); closeBtn.focus(); }
-    function closeModal() { modal.classList.remove("open"); }
+    function openModal() { abrirModal(modal); }
+    function closeModal() { cerrarModal(modal); }
     Array.prototype.forEach.call(triggers, function (t) {
       t.addEventListener("click", function (e) { e.stopPropagation(); openModal(); });
     });
@@ -3041,8 +3053,8 @@
     var closeBtn = document.getElementById("modal-tmcmp-close");
     var trigger = document.getElementById("tmBridge");
     if (!modal || !closeBtn) return;
-    function openModal() { modal.classList.add("open"); closeBtn.focus(); }
-    function closeModal() { modal.classList.remove("open"); }
+    function openModal() { abrirModal(modal); }
+    function closeModal() { cerrarModal(modal); }
     if (trigger) trigger.addEventListener("click", function (e) { e.stopPropagation(); openModal(); });
     closeBtn.addEventListener("click", closeModal);
     modal.addEventListener("click", function (e) { if (e.target === modal) closeModal(); });
@@ -3054,8 +3066,8 @@
     var modal = document.getElementById("modal-real");
     var closeBtn = document.getElementById("modal-real-close");
     var trigger = document.querySelector('[data-tip="tm-p-real"]');
-    function openModal() { modal.classList.add("open"); closeBtn.focus(); }
-    function closeModal() { modal.classList.remove("open"); }
+    function openModal() { abrirModal(modal); }
+    function closeModal() { cerrarModal(modal); }
     if (trigger) trigger.addEventListener("click", function (e) { e.stopPropagation(); openModal(); });
     if (closeBtn) closeBtn.addEventListener("click", closeModal);
     modal.addEventListener("click", function (e) { if (e.target === modal) closeModal(); });
@@ -3067,8 +3079,8 @@
     var modal = document.getElementById("modal-max");
     var closeBtn = document.getElementById("modal-max-close");
     var trigger = document.querySelector('[data-tip="tm-p-max"]');
-    function openModal() { modal.classList.add("open"); closeBtn.focus(); }
-    function closeModal() { modal.classList.remove("open"); }
+    function openModal() { abrirModal(modal); }
+    function closeModal() { cerrarModal(modal); }
     if (trigger) trigger.addEventListener("click", function (e) { e.stopPropagation(); openModal(); });
     if (closeBtn) closeBtn.addEventListener("click", closeModal);
     modal.addEventListener("click", function (e) { if (e.target === modal) closeModal(); });
@@ -3080,8 +3092,8 @@
     var modal = document.getElementById("modal-drip");
     var closeBtn = document.getElementById("modal-drip-close");
     var trigger = document.querySelector('[data-tip="tm-p-drip"]');
-    function openModal() { modal.classList.add("open"); closeBtn.focus(); }
-    function closeModal() { modal.classList.remove("open"); }
+    function openModal() { abrirModal(modal); }
+    function closeModal() { cerrarModal(modal); }
     if (trigger) trigger.addEventListener("click", function (e) { e.stopPropagation(); openModal(); });
     if (closeBtn) closeBtn.addEventListener("click", closeModal);
     modal.addEventListener("click", function (e) { if (e.target === modal) closeModal(); });
@@ -3093,8 +3105,8 @@
     var modal = document.getElementById("modal-cash");
     var closeBtn = document.getElementById("modal-cash-close");
     var trigger = document.querySelector('[data-tip="tm-p-cash"]');
-    function openModal() { modal.classList.add("open"); closeBtn.focus(); }
-    function closeModal() { modal.classList.remove("open"); }
+    function openModal() { abrirModal(modal); }
+    function closeModal() { cerrarModal(modal); }
     if (trigger) trigger.addEventListener("click", function (e) { e.stopPropagation(); openModal(); });
     if (closeBtn) closeBtn.addEventListener("click", closeModal);
     modal.addEventListener("click", function (e) { if (e.target === modal) closeModal(); });

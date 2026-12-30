@@ -873,9 +873,8 @@ _ESTILOS = """
         }
         /* La opción NO seleccionada (`kind=segmented_control`, sin el sufijo `Active`)
            trae de fábrica el fondo cálido/casi blanco de `app_old.py` con texto casi blanco
-           encima — ilegible en modo oscuro. La seleccionada (`…Active`) ya usa el azul de
-           marca de `.streamlit/config.toml` y no se toca. Desde Streamlit 1.66 los botones
-           ya no llevan `data-testid`/`kind`: el estado va en `aria-checked`. */
+           encima — ilegible en modo oscuro. Desde Streamlit 1.66 los botones ya no llevan
+           `data-testid`/`kind`: el estado va en `aria-checked`. */
         [data-testid="stButtonGroup"] [data-testid="stBaseButton-segmented_control"],
         [data-testid="stButtonGroup"] button[aria-checked="false"] {
           background: var(--panel) !important; color: var(--ink) !important;
@@ -885,6 +884,12 @@ _ESTILOS = """
         [data-testid="stButtonGroup"] button[aria-checked="false"]:hover {
           background: var(--accent-tint) !important; color: var(--accent) !important;
         }
+        /* La elegida sacaba el azul de `.streamlit/config.toml`, fijo para los dos temas: 2.69:1
+           en oscuro. En claro `--accent` es ese mismo azul. */
+        [data-testid="stButtonGroup"] button[aria-checked="true"] {
+          background: var(--accent-tint) !important; color: var(--accent) !important;
+          border-color: var(--accent) !important;
+        }
 
         /* Etiquetas de widget y su icono de ayuda: Streamlit los pinta #1a1a1a fijo,
            invisibles sobre el fondo del tema oscuro. */
@@ -892,6 +897,9 @@ _ESTILOS = """
         [data-testid="stTooltipIcon"] svg { stroke: var(--ink-mut) !important; }
         /* `st.metric` tampoco sigue al tema: las dos cifras del aviso del W-8BEN daban 1.06:1. */
         [data-testid="stMetricLabel"] p, [data-testid="stMetricValue"] p { color: var(--ink); }
+        /* Ni los avisos (`st.warning`, `st.info`, `st.error`): entre 2.21:1 y 3.28:1 en oscuro. El
+           tipo lo dice el fondo; el texto va en tinta, como en los avisos propios de la app. */
+        [data-testid="stAlert"] p { color: var(--ink); }
 
         .vd-badge {
           display: inline-block; font-family: var(--font-mono); font-size: 11px;
