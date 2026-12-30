@@ -107,6 +107,7 @@ console.log(JSON.stringify(out));
 # la ventana y el alto de la ventanita sin límites. Alturas medidas en la app el 30-dic.
 _CASOS = {
     "teléfono, sin bajar": dict(empieza=246, iframe=1984, ventana=812, natural=297),
+    "teléfono, sin bajar y más alta que lo que queda encima": dict(empieza=246, iframe=1984, ventana=812, natural=465),
     "teléfono, a media página": dict(empieza=-1500, iframe=6144, ventana=812, natural=373),
     "teléfono, la más alta (no cabe entera)": dict(empieza=-2600, iframe=6144, ventana=812, natural=895),
     "teléfono, al final de la página": dict(empieza=600 - 6144, iframe=6144, ventana=812, natural=465),

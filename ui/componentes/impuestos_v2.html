@@ -573,16 +573,16 @@
   /* El iframe mide lo que su contenido, así que «centrado en la pantalla» hay que calcularlo
      contra la ventana de la app, no contra este documento (mismo cálculo que Comparación). */
   function abrirModal(modal) {
-    var box = modal.querySelector(".imp-modal-box"), top = 20;
+    var box = modal.querySelector(".imp-modal-box");
     modal.classList.add("open"); box.scrollTop = 0;
     try {
       var fe = window.frameElement;
       if (fe) {
-        var r = fe.getBoundingClientRect(), vh = fe.ownerDocument.defaultView.innerHeight;
-        box.style.maxHeight = Math.min(vh - 40, window.innerHeight - 40) + "px";
-        top = -r.top + Math.max(20, (vh - box.offsetHeight) / 2);
-        top = Math.max(20, Math.min(top, window.innerHeight - box.offsetHeight - 20));
-        modal.style.alignItems = "flex-start"; modal.style.paddingTop = top + "px";
+        var vh = fe.ownerDocument.defaultView.innerHeight, alto = window.innerHeight;
+        box.style.maxHeight = Math.min(vh, alto) - 40 + "px";
+        var top = (vh - box.offsetHeight) / 2 - fe.getBoundingClientRect().top;
+        modal.style.alignItems = "flex-start";
+        modal.style.paddingTop = Math.max(20, Math.min(top, alto - box.offsetHeight - 20)) + "px";
       }
     } catch (e) {}
     modal.querySelector(".imp-modal-close").focus({ preventScroll: true });
