@@ -150,7 +150,7 @@
   .imp-group-title { font-family: var(--font-mono); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.11em; color: var(--ink-mut); margin: 0 0 10px 2px; }
   .imp-rows { display: flex; flex-direction: column; gap: 8px; }
   .imp-rows > details { background: var(--panel); border: 1px solid var(--hair); padding: 0 clamp(16px, 3vw, 26px); }
-  .imp-rows summary { list-style: none; cursor: pointer; min-height: 66px; display: flex; align-items: center; justify-content: space-between; gap: 16px; color: var(--ink); }
+  .imp-rows summary { list-style: none; cursor: pointer; min-height: 66px; padding: 8px 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; color: var(--ink); }
   .imp-rows summary::-webkit-details-marker { display: none; }
   .imp-rows summary:after { content: "+"; font-family: var(--font-mono); font-size: 22px; color: var(--accent); }
   .imp-rows details[open] > summary:after { content: "−"; }
@@ -264,26 +264,6 @@
   .imp-ruta ol li { margin: 0 0 5px; }
   .imp-ruta ol li b { color: var(--ink); }
 
-  /* Ventana de reclasificación (PR 4). Franja de 12 meses SIN año y SIN marca de «hoy»:
-     la ventana es el cierre fiscal del año analizado y cae en el año calendario siguiente
-     — un eje fechado mezclaría los dos momentos (Regla 2). La fila del bróker que NO es el
-     del cliente se apaga en vez de ocultarse. */
-  .imp-vent { margin: 10px 0 12px; display: flex; flex-direction: column; gap: 10px; }
-  .imp-vent-fila.apagada { opacity: .45; }
-  .imp-vent-lab { font-family: var(--font-mono); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); margin: 0 0 5px; }
-  .imp-vent-tuyo { color: var(--cash); letter-spacing: 0.04em; }
-  .imp-vent-meses { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; }
-  .imp-vent-mes {
-    font-family: var(--font-mono); font-size: 11px; font-weight: 700; text-align: center;
-    padding: 5px 0; color: var(--ink-mut); background: var(--panel-tint);
-    border-top: 2px solid transparent; min-width: 0; overflow: hidden;
-  }
-  .imp-vent-mes.dentro { color: var(--warn); background: var(--panel); border-top-color: var(--warn); }
-  @media (max-width: 560px) {
-    .imp-vent-meses { gap: 1px; }
-    .imp-vent-mes { font-size: 11px; padding: 4px 0; letter-spacing: -0.02em; }
-  }
-
   .imp-foot { margin-top: 34px; padding-top: 16px; border-top: 1px solid var(--hair); font-size: 11px; color: var(--ink-mut); line-height: 1.6; }
 
   /* ── Modales ⓘ — la letra chica a un clic. Patrón de `cashflow.html`/`metodo.html`. */
@@ -346,8 +326,6 @@
     .imp-sum-title small { font-size: 11px; }
     .imp-sum-value { font-size: 11px; }
     .imp-rows summary { gap: 8px; }
-    .imp-vent-meses { gap: 2px; }
-    .imp-vent-mes { font-size: 11px; }
     .imp-status { padding: 12px; }
     .imp-status-title { font-size: 11px; }
   }
@@ -406,7 +384,7 @@
           <div class="imp-det-body"><section class="imp-rutas" id="impRutaA"></section></div>
         </details>
         <details id="det-irs">
-          <summary><span class="imp-sum-title">Vía IRS<small>Lo que no vuelve solo: gap de tratado / W-8BEN</small></span><span class="imp-sum-value" id="impSumIrs"></span></summary>
+          <summary><span class="imp-sum-title">Vía IRS<small>Lo que tu bróker no devolvió y el gap de W-8BEN</small></span><span class="imp-sum-value" id="impSumIrs"></span></summary>
           <div class="imp-det-body"><section class="imp-rutas" id="impRutaB"></section></div>
         </details>
       </div>
@@ -540,7 +518,7 @@
     if (gapMaterial) {
       return { borde: "coral", kick: kick,
         big: "Te retuvieron " + X + " — te tocaban " + Y + ".",
-        sub: '<span class="c-warn">' + money(roc) + ' vuelven solos cuando tu bróker '
+        sub: '<span class="c-warn">' + money(roc) + ' pueden volver solos cuando tu bróker '
            + 'reclasifique el ROC</span> · <span class="c-coral">' + money(gap)
            + ' no vuelven nunca: falta tu W-8BEN</span>' };
     }
@@ -554,7 +532,7 @@
     if (rocVisible) {
       return { borde: "warn", kick: kick,
         big: "Te retuvieron " + X + " — te tocaban " + Y + ". "
-             + (gapResidual ? "Prácticamente todo" : "Todo") + " el exceso vuelve solo.",
+             + (gapResidual ? "Prácticamente todo" : "Todo") + " el exceso puede volver.",
         sub: subResidual };
     }
     // Sin exceso no quiere decir «justo»: si lo retenido queda por debajo de lo que
@@ -1131,7 +1109,7 @@
         + 'y la retención «al cobro» de esos fondos no es una cifra fiable. Mostramos lo retenido neto por fondo en la tabla, sin el desglose.</div>';
     } else {
       bar2 += '<div class="imp-cta">Sin residencia declarada no publicamos esta cifra. Con tasa 0% la app diría «te vuelven todos tus impuestos» — la lectura más optimista posible, y falsa para cualquier residente LATAM sin tratado. <b>Pulsa «Cambiar datos», arriba, y declara tu país en el paso 3 («Información fiscal»).</b></div>'
-        + '<div class="imp-cta">Declara tu país para separar lo retenido en lo que es permanente, lo que vuelve solo por ROC y el gap de tratado. Son tres cifras con tres remedios distintos — sumarlas en una sola es el error que este diseño evita.' + viaPais() + '</div>';
+        + '<div class="imp-cta">Declara tu país para separar lo retenido en lo que es permanente, lo que puede volver solo por ROC y el gap de tratado. Son tres cifras con tres remedios distintos — sumarlas en una sola es el error que este diseño evita.' + viaPais() + '</div>';
     }
   }
   bar2 += '</div>';
@@ -1156,10 +1134,10 @@
           + '<span class="imp-bucket-money">' + money(mC) + '</span> '
           + '<span class="imp-bucket-pct">' + zC.toFixed(1) + '% de lo retenido</span>'
           + '<p class="imp-bucket-note">Permanente. No se recupera.</p></div>'
-        + '<div class="imp-bucket ambar"><p class="imp-bucket-lab"><span class="imp-info c-warn" data-tip="imp-vuelvesolo">Vuelve solo</span></p>'
+        + '<div class="imp-bucket ambar"><p class="imp-bucket-lab"><span class="imp-info c-warn" data-tip="imp-vuelvesolo">Puede volver solo</span></p>'
           + '<span class="imp-bucket-money">' + money(mRR) + '</span> '
           + '<span class="imp-bucket-pct">' + zR.toFixed(1) + '% de lo retenido</span>'
-          + '<p class="imp-bucket-note">En el cierre anual de tu bróker: IB ene–mar, Schwab jun–sep.</p></div>'
+          + '<p class="imp-bucket-note">Tu bróker puede devolverlo hasta mediados de marzo. Después te toca reclamarlo al IRS.</p></div>'
         + '<div class="imp-bucket coral"><p class="imp-bucket-lab"><span class="imp-info c-coral" data-tip="imp-w8ben">Solo si renuevas el W-8BEN</span></p>'
           + '<span class="imp-bucket-money">' + money(mGG) + '</span> '
           + '<span class="imp-bucket-pct">' + zG.toFixed(1) + '% de lo retenido</span>'
@@ -1223,11 +1201,14 @@
         "Tu tasa de residencia (<b>" + esc(DATA.tasa_pct + "%") + "</b>) aplicada sobre la parte "
           + "gravable. Es lo que un bróker debería retenerte si tu W-8BEN está al día.",
       ])
-      + modalHTML("modal-imp-vuelvesolo", "Cómo vuelve", "Exceso por ROC", [
-        "Puede volver solo en el cierre anual del bróker (IB ene–mar, Schwab jun–sep).",
-        "Al cerrar el año el fondo reclasifica parte de lo que repartió como retorno de "
-          + "capital. Sobre ese trozo no debía haber retención — y el bróker la corrige sin "
-          + "que tú hagas nada.",
+      + modalHTML("modal-imp-vuelvesolo", "Cómo puede volver", "Exceso por ROC", [
+        "Tu bróker puede devolvértelo hasta <b>mediados de marzo</b> del año siguiente. Por esas "
+          + "fechas le informa al IRS cuánto te retuvo, y después ya no puede.",
+        "Al cerrar el año, el fondo reclasifica parte de lo que repartió como retorno de "
+          + "capital. Sobre ese trozo no debía haber retención, y el bróker puede corregirla "
+          + "sin que tú hagas nada.",
+        "No está obligado a hacerlo. Si no te llegó, te toca reclamarlo al IRS con el formulario "
+          + "<b>1040-NR</b>: los pasos están en «Vía IRS».",
       ])
       + modalHTML("modal-imp-w8ben", "Qué es el W-8BEN", "Gap de tratado / W-8BEN", [
         "Nunca vuelve solo. Se repite cada año hasta renovar el formulario.",
@@ -1304,7 +1285,7 @@
   if (hayDevuelto) filasLeyenda.push(["Devuelto", "Lo que el bróker ya te reintegró al reclasificar el ROC."]);
   if (conBuckets) filasLeyenda.push(
     ["Correcta", "De lo retenido, lo que corresponde a tu tasa: permanente."],
-    ["ROC", "De lo retenido, el exceso que vuelve solo cuando el bróker reclasifica el ROC."],
+    ["ROC", "De lo retenido, el exceso que puede volver solo cuando el bróker reclasifica el ROC."],
     ["W-8BEN", "De lo retenido, el gap de tratado: no vuelve sin renovar el W-8BEN."]);
   filasLeyenda.push(
     ["no publ.", "El fondo no publica el dato (o su CSV no permite separarlo con seguridad)."],
@@ -1507,7 +1488,7 @@
     var lPartes = [];
     if (L.credito_eeuu.definitivo != null && L.credito_eeuu.vuelve_por_roc > 0.005) {
       lPartes.push('Tu bróker te retuvo <b>' + money(L.credito_eeuu.monto) + '</b> al cobro, pero '
-        + '<b>' + money(L.credito_eeuu.vuelve_por_roc) + '</b> vuelven solos al reclasificar el '
+        + '<b>' + money(L.credito_eeuu.vuelve_por_roc) + '</b> pueden volver solos al reclasificar el '
         + 'ROC. <b>Eso no es crédito</b>: lo que te devuelven nunca llegaste a pagarlo. El que '
         + 'puedes descontar es <b>' + money(L.credito_eeuu.definitivo) + '</b>. '
         + 'Llevar el total a tu declaración es reclamar un impuesto que no pagaste.'
@@ -1517,7 +1498,7 @@
     } else if (L.credito_eeuu.definitivo == null) {
       lPartes.push('No podemos medir cuánto de esa retención vuelve por ROC, '
         + 'así que <b>' + money(L.credito_eeuu.monto) + '</b> es el <b>techo</b> del crédito, no '
-        + 'la cifra final: si tu bróker reclasifica ROC, parte volverá y esa parte no se '
+        + 'la cifra final: si tu bróker reclasifica ROC, parte puede volver y esa parte no se '
         + 'descuenta.');
     }
     if (L.dividendos.roc > 0.005) {
@@ -1584,10 +1565,10 @@
     rutaA = '<div class="imp-ruta"><p class="imp-ruta-h">Ruta A · el bróker ya lo resolvió</p>'
       + '<p class="imp-ruta-p">Tu 1042-S no muestra retención pendiente (casilla 7a en cero). No hay nada que reclamar por esta vía.</p></div>';
   } else {
-    rutaA = '<div class="imp-ruta"><p class="imp-ruta-h">Ruta A · lo que vuelve solo (ROC)</p>'
+    rutaA = '<div class="imp-ruta"><p class="imp-ruta-h">Ruta A · lo que puede volver solo (ROC)</p>'
       + '<p class="imp-ruta-p">' + estimadoA
         + 'El 1042-S <b>no se presenta — se lee</b>: si el bróker reclasificó el ROC, la <b>casilla 9</b> («Overwithheld tax repaid») debería decir <b>' + money(A.casilla9_esperada) + '</b>. '
-        + 'Se descubre comparando las casillas 9 y 10 del formulario que te llega a inicio de año — no hay trámite que iniciar.</p>';
+        + 'Se descubre comparando las casillas 9 y 10 del formulario que te llega a inicio de año — por esta vía no hay trámite que iniciar.</p>';
     if (A.tiene_1042s && A.veredicto === "pendiente") {
       rutaA += '<p class="imp-ruta-p">Tu 1042-S dice que <b>' + money(A.pendiente) + '</b> sigue en el IRS: esa parte va por la Ruta B.</p>';
     } else if (A.tiene_1042s && A.veredicto === "devuelto") {
@@ -1606,46 +1587,16 @@
         rutaA += '<p class="imp-ruta-p">Tu 1042-S confirma que el bróker ya devolvió <b>' + money(A.devuelto) + '</b>.</p>';
       }
     }
-    // ---- Cuándo llega: la franja de meses (PR 4). SIN año y SIN marca de «hoy» ----
-    var MESES = ["ENE","FEB","MAR","ABR","MAY","JUN",
-                 "JUL","AGO","SEP","OCT","NOV","DIC"];
-    var vents = A.ventanas || [];
-    var mio = A.broker || null;
-    var franja = '<div class="imp-vent">';
-    vents.forEach(function (v) {
-      var activa = (mio === null) || (v.broker === mio);
-      franja += '<div class="imp-vent-fila' + (activa ? '' : ' apagada') + '">'
-        + '<p class="imp-vent-lab">' + esc(v.label)
-        + (mio === v.broker ? ' <span class="imp-vent-tuyo">tu bróker</span>' : '') + '</p>'
-        + '<div class="imp-vent-meses">';
-      for (var m = 1; m <= 12; m++) {
-        var dentro = m >= v.desde && m <= v.hasta;
-        franja += '<span class="imp-vent-mes' + (dentro ? ' dentro' : '') + '">'
-          + MESES[m - 1] + '</span>';
-      }
-      franja += '</div></div>';
-    });
-    franja += '</div>';
-
-    var frase;
-    if (mio) {
-      var vMio = vents.filter(function (v) { return v.broker === mio; })[0];
-      frase = 'Tu bróker es <b>' + esc(vMio ? vMio.label : mio) + '</b>, así que la '
-        + 'reclasificación cae en la ventana marcada arriba. ';
-    } else {
-      frase = 'No pudimos identificar tu bróker en el CSV, así que te mostramos las dos '
-        + 'ventanas. ';
-    }
-    // La cola va IDÉNTICA en las dos ramas y como oración propia: es la que carga el año,
-    // y el guard de frases la compara verbatim contra `main`. SIN negrita.
-    frase += 'Es el cierre fiscal del año que analizaste, no de este.';
-    rutaA += '<p class="imp-ruta-p"><b>Cuándo llega</b></p>' + franja
-      + '<p class="imp-ruta-p">' + frase + '</p>';
-    rutaA += '</div>';
+    // El plazo es el mismo para todos los brókers y sale de la norma (26 CFR 1.1461-2): el
+    // agente de retención puede devolver —no está obligado— hasta que presenta el 1042-S,
+    // que vence el 15 de marzo del año siguiente. Sin meses por bróker: no había fuente.
+    rutaA += '<p class="imp-ruta-p"><b>Hasta cuándo puede llegar</b></p>'
+      + '<p class="imp-ruta-p">Tu bróker puede devolvértelo hasta <b>mediados de marzo</b> del año '
+      + 'siguiente a la retención. Si para entonces no te llegó, te toca reclamarlo al IRS: es la '
+      + 'Ruta B.</p></div>';
   }
-  // El encabezado de la vista antigua `recuperar` se conserva como lede del bloque: el
-  // guard de frases lo compara verbatim contra origin/main.
-  set("impRutaA", '<p class="imp-lede">Lo que vuelve solo y lo que hay que reclamar.</p>' + rutaA);
+  // El encabezado de la vista antigua `recuperar` se conserva como lede del bloque.
+  set("impRutaA", '<p class="imp-lede">Lo que puede volver solo y lo que hay que reclamar.</p>' + rutaA);
   // «Lo que puede volver» (§6›9 E): `peldanos.retenido.recuperable_roc` cuando el
   // desglose está ok; si no, el agregado `vuelve_por_roc`. Son gates distintos — si
   // divergen, el aviso 3b de arriba ya lo dice y aquí no se mezcla la cifra.
@@ -1655,10 +1606,10 @@
     + '<small>ROC · estimado</small>');
 
   var gapResumen = (okEstado && R.gap_w8ben) ? money(R.gap_w8ben.monto) : "—";
-  set("impSumIrs", gapResumen + '<small>gap W-8BEN</small>');
+  set("impSumIrs", gapResumen + '<small>solo el gap W-8BEN</small>');
 
   var rutaB = '<div class="imp-ruta"><p class="imp-ruta-h">Ruta B · lo que hay que reclamar al IRS</p>'
-    + '<p class="imp-ruta-p">El gap de tratado / W-8BEN no vuelve solo. Para recuperarlo:</p>'
+    + '<p class="imp-ruta-p">Sirve para dos casos: lo que tu bróker no te devolvió y lo que te retuvieron de más por no tener el W-8BEN al día. Los pasos son los mismos:</p>'
     + '<ol>'
     + '<li>Solicita un <b>ITIN</b> con el formulario <b>W-7</b>.</li>'
     + '<li>Presenta un <b>1040-NR</b> del <b>año exacto</b> de la retención.</li>'

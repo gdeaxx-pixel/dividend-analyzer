@@ -5,7 +5,7 @@ No tienen por qué coincidir: el 10% de México solo corre si el W-8BEN está pr
 vigente (caduca a los 3 años). Sin él retienen 30% igual.
 
 Y la sobre-retención resultante tiene DOS causas que no se pueden sumar en una cifra:
-  · ROC      → vuelve sola (IB ene–mar, Schwab jun–sep).
+  · ROC      → puede volver sola, si el bróker la devuelve antes de presentar el 1042-S.
   · W-8BEN   → no vuelve sola: hay que presentar el formulario y reclamar con 1040-NR.
 Meterlas en el mismo número sería repetir el bug de las dos verdades del mismo dólar que
 originó `specs/roc-nra-invariants.md`.
@@ -58,10 +58,9 @@ def test_la_tasa_aplicada_ignora_los_reembolsos():
     aquí mezclaría el cobro con la devolución del ROC y daría una tasa efectiva que ningún
     tratado explica. Un cliente de IB con devolución automática mostraría ~7.5% y parecería
     tener un tratado que no tiene."""
-    # El reembolso va en el MISMO año que la retención — que es el caso de Schwab, que
-    # acredita entre junio y septiembre. Con el reembolso en otro año el tope «≥0» que
-    # `withheld_tax_total_by_year` aplica por año absorbe la diferencia y las dos
-    # implementaciones coinciden: el fixture no discriminaría nada.
+    # El reembolso va en el MISMO año que la retención a propósito. Con el reembolso en otro
+    # año el tope «≥0» que `withheld_tax_total_by_year` aplica por año absorbe la diferencia y
+    # las dos implementaciones coinciden: el fixture no discriminaría nada.
     filas = [("2025-06-01", "Cash Dividend", 1000.0),
              ("2025-06-01", "NRA Tax Adj", -300.0),
              ("2025-09-01", "NRA Tax Adj", 225.0)]        # reclasificación ROC, positiva
