@@ -8,8 +8,10 @@ todas están contrastadas: que se cuelen en pantalla es el fallo que más import
 Los documentos salen de `vistas.render_cash_flow`, no de `render_cashflow` con un dict armado
 a mano: el texto se añade en la vista y ninguna otra prueba pasaba por ella.
 """
+import ast
 import json
 import re
+from pathlib import Path
 
 import pytest
 
@@ -106,18 +108,21 @@ def pagina():
 @pytest.fixture
 def marco(pagina, monkeypatch):
     """`marco(fondo, ficha, paso)` carga el documento de la vista en el mismo iframe, que es lo
-    que hace Streamlit al cambiar de paso o de fondo. `marco.nuevo()` estrena iframe, que es lo
-    que pasa al salir de la pantalla y volver a entrar."""
+    que hace Streamlit al cambiar de paso o de fondo, y también al ir a Comparación, Impuestos o
+    Portafolios (`marco.poner(doc)` pone esa otra pantalla). `marco.nuevo()` estrena iframe, que
+    es lo que pasa al volver de Riesgo."""
     def nuevo():
         pagina.evaluate("""() => { document.body.innerHTML =
             '<iframe id="m" name="m" style="width:100%;border:0"></iframe>'; }""")
 
-    def cargar(fondo="ZZZY", ficha=None, paso=6):
-        doc = _documento(monkeypatch, fondo, {**TECNICA, **EROSION, **PAGO} if ficha is None else ficha, paso)
+    def poner(doc):
         pagina.evaluate("""doc => new Promise(listo => {
             const m = document.getElementById("m"); m.onload = () => setTimeout(listo, 50); m.srcdoc = doc; })""", doc)
         return pagina.frame(name="m")
-    cargar.nuevo = nuevo
+
+    def cargar(fondo="ZZZY", ficha=None, paso=6):
+        return poner(_documento(monkeypatch, fondo, {**TECNICA, **EROSION, **PAGO} if ficha is None else ficha, paso))
+    cargar.nuevo, cargar.poner = nuevo, poner
     nuevo()
     return cargar
 
@@ -162,6 +167,27 @@ def test_otro_fondo_o_volver_a_entrar_empieza_cerrado(marco):
     marco("ZZZY").click("#pq summary")
     marco.nuevo()
     assert not _se_lee(marco("ZZZY")), "al volver a entrar seguía abierto"
+
+
+def test_volver_de_otra_pantalla_empieza_cerrado(marco, monkeypatch):
+    otra = []
+    monkeypatch.setattr(componentes.st, "iframe", lambda doc, height: otra.append(doc))
+    componentes.render_metodologia("Claro")
+    marco("ZZZY").click("#pq summary")
+    marco.poner(otra[0])
+    assert not _se_lee(marco("ZZZY")), "al volver de otra pantalla seguía abierto"
+
+
+def test_todo_iframe_de_la_app_sale_de_montar():
+    """`_montar` gasta la nota que dice qué estaba abierto. Una pantalla que montara su iframe por
+    otro lado la dejaría viva, y al volver de ella se entraría con el desplegable abierto."""
+    raiz = Path(componentes.__file__).parents[2]
+    sitios = [f"{ruta.relative_to(raiz)}:{getattr(bloque, 'name', bloque.lineno)}"
+              for ruta in [raiz / "app.py", *sorted((raiz / "ui").rglob("*.py"))]
+              for bloque in ast.parse(ruta.read_text(encoding="utf-8")).body
+              for n in ast.walk(bloque)
+              if isinstance(n, ast.Attribute) and (n.attr == "iframe" or ast.unparse(n).endswith("components.v1"))]
+    assert sitios == ["ui/componentes/__init__.py:_montar"]
 
 
 def test_un_fondo_sin_texto_no_deja_ni_la_caja(marco):
