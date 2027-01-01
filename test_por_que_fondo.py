@@ -94,6 +94,10 @@ def pagina():
         pytest.skip(f"Chromium no disponible: {error}")
     pagina = nav.new_page(viewport={"width": 900, "height": 900})
     pagina.set_default_timeout(5000)
+    # Con dirección propia, como la app: en una página en blanco no hay sessionStorage, y una
+    # versión que recordara ahí lo abierto pasaría la prueba sin fallar.
+    pagina.route("http://app.test/", lambda ruta: ruta.fulfill(content_type="text/html", body="<!doctype html><body>"))
+    pagina.goto("http://app.test/")
     yield pagina
     nav.close()
     pw.stop()
@@ -105,7 +109,8 @@ def marco(pagina, monkeypatch):
     que hace Streamlit al cambiar de paso o de fondo. `marco.nuevo()` estrena iframe, que es lo
     que pasa al salir de la pantalla y volver a entrar."""
     def nuevo():
-        pagina.set_content('<iframe id="m" name="m" style="width:100%;border:0"></iframe>')
+        pagina.evaluate("""() => { document.body.innerHTML =
+            '<iframe id="m" name="m" style="width:100%;border:0"></iframe>'; }""")
 
     def cargar(fondo="ZZZY", ficha=None, paso=6):
         doc = _documento(monkeypatch, fondo, {**TECNICA, **EROSION, **PAGO} if ficha is None else ficha, paso)

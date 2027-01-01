@@ -1241,7 +1241,7 @@
     document.getElementById("pqTitulo").textContent = "¿Por qué pasa esto en " + D.ticker + "?";
     pintar("pqErosion", D.POR_QUE.erosion);
     pintar("pqPago", D.POR_QUE.pago);
-    caja.addEventListener("toggle", function () { if (marco) marco.dataset.pq = caja.open ? D.ticker : ""; });
+    window.addEventListener("pagehide", function () { if (marco && caja.open) marco.dataset.pq = D.ticker; });
     caja.open = abierto;
     caja.hidden = false;
   })();
