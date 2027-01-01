@@ -16,6 +16,11 @@
 #   nav_erosion      : por qué/cómo erosiona el precio (opcional, sobre todo YieldMax)
 #   sustainability   : qué tan sostenible es la distribución (opcional)
 #   note             : nota cualitativa corta y EDUCATIVA — nunca "compra/vende" (opcional)
+#   erosion_pantalla : lo que lee el cliente en «Fondo por fondo», en «¿Por qué pasa esto en X?»;
+#   pago_pantalla      van los dos o ninguno. Español sencillo, sin siglas ni inglés, y una sola
+#                      frase **en negrita**. Solo con la ficha contrastada: tenerlos es lo que
+#                      enciende el desplegable. Dicen lo mismo que nav_erosion y sustainability:
+#                      si cambia una cifra allí, cambia aquí.
 #
 # Reglas: contenido educativo y verificable. Nada de recomendaciones personalizadas
 # de compra/venta. Si no sabes un campo, omítelo (la app degrada con elegancia).
@@ -31,6 +36,8 @@ TSLY:
   income_mechanism: "Genera income vendiendo call spreads sobre TSLA y paga income semanal (desde oct-2025); tu income son las primas, no dividendos de Tesla (Tesla no paga dividendos)."
   nav_erosion: "Estructural: solo captura una parte de la subida de TSLA, carga con toda su caída y financia parte de la distribución con retorno de capital (ROC). Lleva dos reverse splits (1:2 en feb-2024 y 1:5 en dic-2025), señal de erosión del precio en el tiempo."
   sustainability: "La distribución NO es fija: sube cuando la volatilidad de TSLA es alta (primas más caras) y baja cuando se calma o cuando cae el precio del fondo. Entre enero y diciembre de 2026 el pago semanal promedio cayó cerca de 40%. Un yield anunciado de tres dígitos rara vez se sostiene."
+  erosion_pantalla: "Viene de cómo está hecho el fondo: cuando TSLA sube, gana solo una parte; cuando TSLA baja, se lleva toda la caída; y parte de lo que paga es retorno de capital. **Ya juntó sus acciones dos veces** (2 en 1 en febrero de 2024 y 5 en 1 en diciembre de 2025), señal de que su precio ha ido bajando con el tiempo."
+  pago_pantalla: "No es fijo: sube cuando TSLA se mueve mucho, porque las opciones que vende el fondo valen más, y baja cuando TSLA se calma o cuando cae el precio del fondo. Entre enero y diciembre de 2026, el pago semanal promedio **cayó cerca de 40%**. Un porcentaje anunciado de tres cifras rara vez se sostiene."
   note: "Holdear TSLY es apostar a TSLA lateral con alta volatilidad. Si TSLA sube fuerte, TSLY captura solo una parte: cambia esa subida por income semanal."
 
 NVDY:
@@ -42,6 +49,8 @@ NVDY:
   income_mechanism: "Genera income vendiendo call spreads sobre NVDA y paga income semanal (desde oct-2025); el income son las primas, no dividendos de NVIDIA."
   nav_erosion: "La estrategia capa la subida de NVDA y carga con toda su caída. NVDA directo ha superado ampliamente a NVDY en retorno total desde que nació el fondo (may-2023); el ETF cambia esa apreciación por flujo semanal. No ha hecho reverse splits, pero su precio cayó más de la mitad en 2026."
   sustainability: "Depende de la volatilidad implícita de NVDA y del precio del fondo. Si NVDA se estabiliza, las primas (y la distribución) bajan. Entre enero y diciembre de 2026 el pago semanal promedio cayó cerca de una cuarta parte."
+  erosion_pantalla: "Cuando NVDA sube, el fondo gana solo una parte; cuando NVDA baja, se lleva toda la caída. Desde que nació el fondo, en mayo de 2023, tener NVDA directamente ha rendido mucho más que NVDY, contando los pagos: el fondo cambia ese crecimiento por un pago semanal. Nunca ha juntado acciones, pero su precio **cayó más de la mitad en 2026**."
+  pago_pantalla: "Depende de cuánto se espera que se mueva NVDA y del precio del fondo. Si NVDA se calma, las opciones que vende el fondo valen menos y el pago baja. Entre enero y diciembre de 2026, el pago semanal promedio **cayó cerca de una cuarta parte**."
   note: "Paga seguido, pero el monto varía; débil para capturar la apreciación de NVDA. Compara siempre su Retorno Total (precio + dividendos) contra holdear NVDA."
 
 CONY:
@@ -54,6 +63,8 @@ CONY:
   income_mechanism: "Genera income vendiendo call spreads sobre COIN y paga income semanal (desde oct-2025); income vía primas de opciones."
   nav_erosion: "Erosión pronunciada: CONY cerró 2026 más de 95% por debajo de su máximo de 2023 y aplicó un reverse split 1:10 (dic-2025). Solo captura una parte de la subida de COIN, pero carga con toda su caída, y parte de lo que paga es retorno de capital (ROC)."
   sustainability: "Distribución muy variable, atada a la volatilidad de COIN y del cripto, y también al precio del fondo: si baja, el mismo yield paga menos dólares. Entre enero y diciembre de 2026 el pago semanal promedio cayó cerca de dos tercios."
+  erosion_pantalla: "Es pronunciada: CONY cerró 2026 **más de 95% por debajo de su máximo de 2023**, y en diciembre de 2025 convirtió cada 10 acciones en 1. Cuando COIN sube, el fondo gana solo una parte; cuando COIN baja, se lleva toda la caída. Parte de lo que paga es retorno de capital."
+  pago_pantalla: "Cambia mucho: depende de cuánto se muevan COIN y las criptomonedas, y también del precio del fondo. Si ese precio baja, el mismo porcentaje anunciado paga menos dólares. Entre enero y diciembre de 2026, el pago semanal promedio **cayó cerca de dos tercios**."
   note: "De los YieldMax más erosivos. El income debe evaluarse contra esa pérdida de capital (mira el callout de NAV erosion)."
 
 MSTY:
@@ -66,6 +77,8 @@ MSTY:
   income_mechanism: "Genera income vendiendo call spreads sobre MSTR (proxy apalancado de Bitcoin) y paga income semanal (desde oct-2025). No tiene acciones de MSTR: usa opciones y deuda del Tesoro. El income son las primas, altas porque MSTR es muy volátil; una parte de cada pago puede ser retorno de capital (ROC)."
   nav_erosion: "Erosión extrema: MSTY cerró 2026 más de 95% por debajo de su máximo de 2024 y aplicó un reverse split 1:5 (dic-2025). Solo captura una parte de la subida de MSTR, pero carga con toda su caída. En su año fiscal 2025, cerca del 95% de lo que repartió fue retorno de capital."
   sustainability: "El pago no es fijo: entre enero y diciembre de 2026 el pago semanal promedio cayó más de 70%. Si baja el precio del fondo, el mismo yield paga menos dólares, así que el yield puede seguir alto mientras el dinero cobrado baja. No confundir yield alto con retorno alto."
+  erosion_pantalla: "Es extrema: MSTY cerró 2026 **más de 95% por debajo de su máximo de 2024**, y en diciembre de 2025 convirtió cada 5 acciones en 1. Cuando MSTR sube, el fondo gana solo una parte; cuando MSTR baja, se lleva toda la caída. En su año fiscal 2025, cerca del 95% de lo que repartió fue retorno de capital."
+  pago_pantalla: "No es fijo: entre enero y diciembre de 2026, el pago semanal promedio **cayó más de 70%**. Si baja el precio del fondo, el mismo porcentaje anunciado paga menos dólares: puede seguir alto mientras cobras menos. Un porcentaje alto no es lo mismo que una ganancia alta."
   note: "Caso de libro de 'yield alto ≠ ganancia'. Evalúa MSTY por Retorno Total (precio hoy + dividendos cobrados − inversión), nunca solo por el yield. Ojo: la distribución es semanal; al comparar 'yield' anualiza 52 pagos, no 12."
 
 NFLY:

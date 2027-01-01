@@ -16,7 +16,7 @@ from ui import estado, heredadas, impuestos, nav, riesgo
 from ui.adapters import (ROC_FRASE_CARGA, DatosIncompletos, _tiene_datos, cashflow_data,
                          comparacion_cliente, comparacion_data, comparacion_pcts,
                          comparacion_series, diagnosticar_bloqueo, hoja_data, metodo_data,
-                         metodo_real_data, metodo_serie_data, roc_salud_data,
+                         metodo_real_data, metodo_serie_data, por_que_data, roc_salud_data,
                          salud_nav_data, verificar_identidades)
 from ui.chrome import Ruta, render_placeholder
 from ui.componentes import (render_cashflow, render_comparacion, render_hoja,
@@ -244,7 +244,7 @@ def render_cash_flow(ruta: Ruta) -> None:
         return
 
     paso = render_rail(datos["STEP_LABELS"], activo=len(datos["STEP_LABELS"]) - 1)
-    render_cashflow(datos, paso, ruta.tema)
+    render_cashflow(dict(datos, POR_QUE=por_que_data(ruta.etf)), paso, ruta.tema)
 
 
 def render_hoja_excel(ruta: Ruta) -> None:
