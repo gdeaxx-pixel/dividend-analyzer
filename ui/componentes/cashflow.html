@@ -1224,8 +1224,13 @@
 
   // ---------- ¿por qué pasa esto? (solo los fondos cuya ficha trae el texto) ----------
   (function initPorQue() {
+    /* Cada paso del recorrido recarga esta página dentro del mismo iframe. Se anota en él qué
+       fondo estaba abierto para que siga abierto y los cuadritos no salten de sitio. Al cambiar
+       de fondo o salir de la pantalla se olvida: siempre se entra con el desplegable cerrado. */
+    var caja = document.getElementById("pq"), marco = null, abierto = false;
+    try { marco = window.frameElement; } catch (e) {}
+    if (marco) { abierto = marco.dataset.pq === D.ticker; delete marco.dataset.pq; }
     if (!D.POR_QUE) return;
-    var caja = document.getElementById("pq"), clave = "vd_pq_" + D.ticker;
     function pintar(id, texto) {
       texto.split("**").forEach(function (parte, i) {
         var nodo = document.createElement(i % 2 ? "b" : "span");
@@ -1236,13 +1241,9 @@
     document.getElementById("pqTitulo").textContent = "¿Por qué pasa esto en " + D.ticker + "?";
     pintar("pqErosion", D.POR_QUE.erosion);
     pintar("pqPago", D.POR_QUE.pago);
+    caja.addEventListener("toggle", function () { if (marco) marco.dataset.pq = caja.open ? D.ticker : ""; });
+    caja.open = abierto;
     caja.hidden = false;
-    /* Cada paso del recorrido vuelve a montar el iframe: sin recordarlo, el desplegable
-       abierto se cerraría y el mosaico saltaría de sitio. */
-    try {
-      caja.open = sessionStorage.getItem(clave) === "1";
-      caja.addEventListener("toggle", function () { sessionStorage.setItem(clave, caja.open ? "1" : "0"); });
-    } catch (e) {}
   })();
 
   // ---------- tooltip ----------

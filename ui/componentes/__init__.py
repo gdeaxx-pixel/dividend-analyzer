@@ -21,12 +21,13 @@ _AQUI = os.path.dirname(os.path.abspath(__file__))
 # `tools/extract_cashflow.py`), así que este número ya no manda — pero tiene que ser
 # seguro por sí solo: si Streamlit Cloud sirviera el componente cross-origin,
 # `window.frameElement` no sería alcanzable y este valor sería el definitivo.
-# Re-medido el 2026-10-30, con la tarjeta de resultado apilada en teléfono: 1133px a
-# 1280 de ancho y 1684px a 320 (`?demo=schwab2`, MSTY). El 1520 de antes ya se había
-# quedado corto (1536 a 320) sin que nada avisara; ahora lo vigila
-# `test_cashflow_desborde.py`. Se fija por encima del peor caso — NO bajarlo a la medida de
-# desktop: sin scroll (`_SIN_SCROLL`), lo que no cabe es inalcanzable, no solo invisible.
-ALTO_CASHFLOW = 1750
+# Re-medido el 2027-01-01 a 320 de ancho con «¿Por qué pasa esto?» abierto: 2425px con
+# `?demo=schwab2` (MSTY) y 2597px con todo lo que solo sale a veces a la vez, que es lo que
+# vigila `test_cashflow_desborde.py`. El 1750 de antes ya se quedaba corto sin el desplegable
+# (1781 con esa misma cuenta): los datos de la prueba eran más cortos que los reales. Se fija
+# por encima del peor caso — NO bajarlo a la medida de desktop: sin scroll (`_SIN_SCROLL`), lo
+# que no cabe es inalcanzable, no solo invisible.
+ALTO_CASHFLOW = 2700
 
 # Respaldo si el script auto-dimensionante no corre (ver `tools/_auto_alto.py`).
 # Medido en el navegador sobre el componente real (fixture `schwab_synth_1`, MSTY):
