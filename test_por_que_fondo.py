@@ -160,6 +160,20 @@ def test_recorrer_los_pasos_no_lo_cierra(marco):
     assert not _se_lee(marco(paso=2)), "se volvió a abrir después de cerrarlo"
 
 
+def test_dos_pasos_muy_seguidos_no_lo_cierran(pagina, marco, monkeypatch):
+    """El segundo paso llega cuando el primero aún carga. Un guion que nunca responde lo deja
+    siempre a medias en el mismo sitio: con la nota ya leída y el desplegable sin montar."""
+    marco(paso=6).click("#pq summary")
+    pagina.route("http://app.test/no-responde.js", lambda ruta: None)
+    antes, caja, despues = _documento(monkeypatch, "ZZZY", {**TECNICA, **EROSION, **PAGO}, 0).partition('<details class="pq"')
+    assert caja
+    pagina.evaluate('doc => { document.getElementById("m").srcdoc = doc; }',
+                    f'{antes}<script src="http://app.test/no-responde.js"></script>{caja}{despues}')
+    pagina.wait_for_function("""() => { const w = document.getElementById("m").contentWindow;
+        return w.__vdNota === "ZZZY" && w.document.readyState === "loading"; }""")
+    assert _se_lee(marco(paso=1)), "se cerró al pasar dos pasos seguidos"
+
+
 def test_otro_fondo_o_volver_a_entrar_empieza_cerrado(marco):
     marco("ZZZY").click("#pq summary")
     assert not _se_lee(marco("ZZZX")), "el de otro fondo se abrió solo"

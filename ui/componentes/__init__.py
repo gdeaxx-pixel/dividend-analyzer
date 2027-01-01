@@ -187,10 +187,12 @@ def _con_anchor(html: str, anchor: str | None) -> str:
 _SIN_SCROLL = "<style>html{overflow:hidden}</style>"
 
 # Streamlit reutiliza el iframe de una pantalla para la siguiente. Lo que una página anota en él
-# al irse (`dataset.nota`) es solo para la que entra justo después: aquí se lee y se borra, sea
-# cual sea. Hoy lo usa `cashflow.html`, para no cerrar su desplegable al cambiar de paso.
-_LEER_NOTA = ("<script>try{window.__vdNota=frameElement.dataset.nota;"
-              "delete frameElement.dataset.nota}catch(e){}</script>")
+# al irse (`dataset.nota`) es solo para la que entra justo después: aquí se lee, sea cual sea la
+# pantalla, y se borra al terminar de cargar. No antes: si llega otro paso mientras esta página
+# aún carga, la nota le sirve a la siguiente. Hoy lo usa `cashflow.html`, para no cerrar su
+# desplegable al cambiar de paso.
+_LEER_NOTA = ("<script>try{window.__vdNota=frameElement.dataset.nota;addEventListener("
+              "'DOMContentLoaded',()=>{delete frameElement.dataset.nota})}catch(e){}</script>")
 
 
 def _montar(html: str, alto: int) -> None:
