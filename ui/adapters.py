@@ -281,6 +281,17 @@ def cashflow_data(stats: dict, ticker: str, tax_summary: dict = None) -> dict:
     }
 
 
+def por_que_data(ticker: str) -> dict | None:
+    """Los textos de «¿Por qué pasa esto en X?», o None si la ficha del fondo no los trae.
+
+    Tener `nav_erosion` y `sustainability` no basta: los lleva casi toda ficha y son la
+    versión técnica. El texto de pantalla solo lo tiene una ficha ya contrastada.
+    """
+    ficha = logic.load_instruments().get(str(ticker).upper()) or {}
+    erosion, pago = ficha.get("erosion_pantalla"), ficha.get("pago_pantalla")
+    return {"erosion": erosion, "pago": pago} if erosion and pago else None
+
+
 def hoja_data(stats: dict, ticker: str, df, tax_summary: dict = None) -> dict:
     """Las 12 constantes del Cash flow más `INICIO`/`TICKER`, para la Hoja Excel.
 

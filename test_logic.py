@@ -1270,8 +1270,10 @@ def test_knowledge_and_interpretation_have_no_buy_sell_language():
                            re.IGNORECASE)
     # Todos los campos de texto de cada instrumento
     for tk, prof in logic.load_instruments().items():
-        for field in ('reason', 'income_mechanism', 'nav_erosion', 'sustainability', 'note'):
-            val = prof.get(field)
+        for field in ('reason', 'income_mechanism', 'nav_erosion', 'sustainability', 'note',
+                      'erosion_pantalla', 'pago_pantalla'):
+            # Cómo cobra el fondo, no un consejo al cliente: se quita esa frase exacta y nada más.
+            val = (prof.get(field) or '').replace('las opciones que vende el fondo', '')
             if val:
                 assert not forbidden.search(val), f"{tk}.{field} contiene lenguaje de compra/venta: {val!r}"
 

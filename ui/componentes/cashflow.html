@@ -233,6 +233,22 @@
   .sec.closer { margin-top: 18px; }
   /* divisor cockpit -> cierre */
   .closer-divider { height: 1px; background: var(--hair); margin: 18px 0 0; }
+
+  .pq { margin-top: 18px; background: var(--panel); border: 1px solid var(--hair); padding: 0 clamp(16px, 3vw, 26px); }
+  .pq summary { list-style: none; cursor: pointer; min-height: 66px; padding: 8px 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; color: var(--ink); }
+  .pq summary::-webkit-details-marker { display: none; }
+  .pq summary::after { content: "+"; font-family: var(--font-mono); font-size: 22px; color: var(--accent); }
+  .pq[open] > summary::after { content: "−"; }
+  .pq summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .pq-t { font-size: 14px; font-weight: 600; line-height: 1.4; }
+  .pq[open] .pq-t { color: var(--accent); }
+  .pq-t small { display: block; font-size: 12px; font-weight: 400; color: var(--ink-2); }
+  .pq-b { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px clamp(24px, 4vw, 40px); padding: 2px 0 20px; }
+  .pq-b h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--ink); }
+  .pq-b p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--ink-2); }
+  .pq-b b { color: var(--ink); font-weight: 600; }
+  .pq-b .pq-n { grid-column: 1 / -1; font-size: 12px; }
+  @media (max-width: 600px) { .pq-b { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
   .eyebrow {
     font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase;
     color: var(--accent); font-weight: 700; margin: 0 0 4px;
@@ -1140,6 +1156,15 @@
     </div>
   </section>
 
+  <details class="pq" id="pq" hidden>
+    <summary><span class="pq-t"><span id="pqTitulo"></span><small>Erosión del precio y sostenibilidad del pago</small></span></summary>
+    <div class="pq-b">
+      <div><h3>Erosión del precio</h3><p id="pqErosion"></p></div>
+      <div><h3>Sostenibilidad del pago</h3><p id="pqPago"></p></div>
+      <p class="pq-n">Son cifras del fondo, no de tu cuenta.</p>
+    </div>
+  </details>
+
   <!-- ============ CIERRE: el remate, scroll deliberado ============ -->
   <div class="closer-divider" aria-hidden="true"></div>
 
@@ -1196,6 +1221,31 @@
 
   var PLOT_H = 300, MAXV = PICO, sc = PLOT_H / MAXV;
   var pasoActual = {{PASO}}; // arranca en el estado final ya aprobado; se puede retroceder
+
+  // ---------- ¿por qué pasa esto? (solo los fondos cuya ficha trae el texto) ----------
+  (function initPorQue() {
+    /* Cada paso del recorrido recarga esta página dentro del mismo iframe. Al irse le deja dicho
+       a la siguiente si estaba abierto (`__vdNota`, que lee `_montar`): así sigue abierto y los
+       cuadritos no saltan de sitio. En otro fondo, o al volver de otra pantalla, esa nota ya se
+       gastó: siempre se entra con el desplegable cerrado. */
+    if (!D.POR_QUE) return;
+    var caja = document.getElementById("pq");
+    function pintar(id, texto) {
+      texto.split("**").forEach(function (parte, i) {
+        var nodo = document.createElement(i % 2 ? "b" : "span");
+        nodo.textContent = parte;
+        document.getElementById(id).appendChild(nodo);
+      });
+    }
+    document.getElementById("pqTitulo").textContent = "¿Por qué pasa esto en " + D.ticker + "?";
+    pintar("pqErosion", D.POR_QUE.erosion);
+    pintar("pqPago", D.POR_QUE.pago);
+    window.addEventListener("pagehide", function () {
+      try { window.frameElement.dataset.nota = caja.open ? D.ticker : ""; } catch (e) {}
+    });
+    caja.open = window.__vdNota === D.ticker;
+    caja.hidden = false;
+  })();
 
   // ---------- tooltip ----------
   var tip = document.getElementById("tip");

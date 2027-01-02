@@ -16,8 +16,6 @@ import pytest
 from ui import componentes
 from ui.adapters import cashflow_data
 
-sync_api = pytest.importorskip("playwright.sync_api")
-
 
 def _stats(pocket, bruto, impuesto, neto, drip, cash, valor_hoy, otros=0.0, detalle=None):
     """`stats` mínimos de `analyze_portfolio` para `cashflow_data`. Los datos del componente
@@ -67,6 +65,8 @@ def _html(datos):
 
 @pytest.fixture(scope="module")
 def medidas():
+    # Aquí y no arriba: otras pruebas importan de este archivo y sin Playwright (CI) se saltarían enteras.
+    sync_api = pytest.importorskip("playwright.sync_api")
     try:
         with sync_api.sync_playwright() as pw:
             nav = pw.chromium.launch()

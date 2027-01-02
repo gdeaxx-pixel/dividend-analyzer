@@ -21,12 +21,13 @@ _AQUI = os.path.dirname(os.path.abspath(__file__))
 # `tools/extract_cashflow.py`), así que este número ya no manda — pero tiene que ser
 # seguro por sí solo: si Streamlit Cloud sirviera el componente cross-origin,
 # `window.frameElement` no sería alcanzable y este valor sería el definitivo.
-# Re-medido el 2026-10-30, con la tarjeta de resultado apilada en teléfono: 1133px a
-# 1280 de ancho y 1684px a 320 (`?demo=schwab2`, MSTY). El 1520 de antes ya se había
-# quedado corto (1536 a 320) sin que nada avisara; ahora lo vigila
-# `test_cashflow_desborde.py`. Se fija por encima del peor caso — NO bajarlo a la medida de
-# desktop: sin scroll (`_SIN_SCROLL`), lo que no cabe es inalcanzable, no solo invisible.
-ALTO_CASHFLOW = 1750
+# Re-medido el 2027-01-01 a 320 de ancho con «¿Por qué pasa esto?» abierto: 2425px con
+# `?demo=schwab2` (MSTY) y 2597px con todo lo que solo sale a veces a la vez, que es lo que
+# vigila `test_cashflow_desborde.py`. El 1750 de antes ya se quedaba corto sin el desplegable
+# (1781 con esa misma cuenta): los datos de la prueba eran más cortos que los reales. Se fija
+# por encima del peor caso — NO bajarlo a la medida de desktop: sin scroll (`_SIN_SCROLL`), lo
+# que no cabe es inalcanzable, no solo invisible.
+ALTO_CASHFLOW = 2700
 
 # Respaldo si el script auto-dimensionante no corre (ver `tools/_auto_alto.py`).
 # Medido en el navegador sobre el componente real (fixture `schwab_synth_1`, MSTY):
@@ -185,9 +186,17 @@ def _con_anchor(html: str, anchor: str | None) -> str:
 # cabe se recorta y no salen barras (en Windows ocupan ancho y empujan el contenido).
 _SIN_SCROLL = "<style>html{overflow:hidden}</style>"
 
+# Streamlit reutiliza el iframe de una pantalla para la siguiente. Lo que una página anota en él
+# al irse (`dataset.nota`) es solo para la que entra justo después: aquí se lee, sea cual sea la
+# pantalla, y se borra al terminar de cargar. No antes: si llega otro paso mientras esta página
+# aún carga, la nota le sirve a la siguiente. Hoy lo usa `cashflow.html`, para no cerrar su
+# desplegable al cambiar de paso.
+_LEER_NOTA = ("<script>try{window.__vdNota=frameElement.dataset.nota;addEventListener("
+              "'DOMContentLoaded',()=>{delete frameElement.dataset.nota})}catch(e){}</script>")
+
 
 def _montar(html: str, alto: int) -> None:
-    st.iframe(_SIN_SCROLL + html, height=alto)
+    st.iframe(_SIN_SCROLL + _LEER_NOTA + html, height=alto)
 
 
 def render_cashflow(datos: dict, paso: int, tema: str, alto: int = ALTO_CASHFLOW) -> None:

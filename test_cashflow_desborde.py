@@ -18,9 +18,10 @@ import html
 
 import pytest
 
+import logic
 from test_cascada_eje import STATS_MSTY, STATS_SCHB, _stats
 from ui import componentes
-from ui.adapters import cashflow_data
+from ui.adapters import cashflow_data, por_que_data
 from ui.chrome import _ESTILOS
 
 sync_api = pytest.importorskip("playwright.sync_api")
@@ -35,8 +36,16 @@ ANCHOS = (320, 360, 375, 390, 412, 430, 460, 740, 768, 900, 1280)
 # dentro de uno que apenas lo pasa.
 BORDE = cashflow_data(_stats(120978.0, 99022.0, 29706.6, 69315.4, 44.0, 69271.4, 100000.0),
                       "ZZZB")
-CASOS = {"SCHB": cashflow_data(STATS_SCHB, "SCHB"), "MSTY": cashflow_data(STATS_MSTY, "MSTY"),
-         "BORDE": BORDE}
+# Todo lo que solo sale a veces, a la vez: ventas, DRIP, efectivo y Cash In Lieu, con la cuenta
+# en pérdida. Con los `stats` de arriba el documento quedaba más corto que el de una cuenta real
+# y el guard del alto seguía verde con 1781 px de contenido en 1750 de marco. Uno por fondo con
+# desplegable, porque cada texto mide distinto, y solo a 320, donde todo sale más alto.
+_LLENO = dict(_stats(120978.0, 99022.0, 29706.6, 69315.4, 34657.7, 34657.7, 60000.0, 1234.56,
+                     {"Cash In Lieu": 1234.56}), capital_comprado=220978.0)
+LLENOS = {f"{t} lleno": dict(cashflow_data(_LLENO, t), POR_QUE=por_que_data(t))
+          for t in logic.load_instruments() if por_que_data(t)}
+CASOS = {"SCHB": cashflow_data(STATS_SCHB, "SCHB"), "BORDE": BORDE,
+         "MSTY": dict(cashflow_data(STATS_MSTY, "MSTY"), POR_QUE=por_que_data("MSTY")), **LLENOS}
 PASOS = range(len(BORDE["STEP_LABELS"]))
 
 _PAGINA = """<!doctype html><html><head><style>body { margin: 0; } %s</style></head>
@@ -123,11 +132,14 @@ def medidas():
             for ancho in ANCHOS:
                 pagina = nav.new_page(viewport={"width": ancho, "height": 900})
                 for caso, bloques in iframes.items():
+                    if caso in LLENOS and ancho != ANCHOS[0]:
+                        continue
                     pagina.set_content(_PAGINA % (_ESTILOS, bloques))
                     pagina.wait_for_timeout(300)
                     for paso in PASOS:
                         marco = pagina.frame(name=f"p{paso}")
-                        marco.evaluate("() => window.__vdAjustarAlto()")
+                        marco.evaluate("() => { document.getElementById('pq').open = true; "
+                                       "window.__vdAjustarAlto(); }")
                         out[caso, ancho, paso] = marco.evaluate(_MEDIR)
                 pagina.close()
             nav.close()
